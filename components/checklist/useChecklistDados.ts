@@ -40,16 +40,28 @@ import { upsertMembro, upsertPorId, useChecklistRealtime } from "./useChecklistR
 import { useAcoesMembros, type AcoesMembros } from "./useAcoesMembros";
 import { useConclusoesHoje } from "./useConclusoesHoje";
 import { aplicarRepeticaoLista, type NovaRepeticaoLista } from "./repeticaoLista";
+import {
+  ajustarDiasSubAMae,
+  descendentesDe,
+  idsDaArvore,
+  ordemEntreIrmaos,
+  precisouAjustarDias,
+  prazoSubValido,
+} from "@/lib/checklistSubtarefas";
 
 export type DadosNovoItem = Pick<ChecklistItem, "titulo"> &
-  Partial<Pick<ChecklistItem, "nivel" | "urgencia" | "observacao" | "diaria" | "dias_semana">>;
+  Partial<Pick<ChecklistItem, "nivel" | "urgencia" | "observacao" | "diaria" | "dias_semana" | "parent_id" | "prazo">>;
 
 export type AcoesChecklist = AcoesMembros & {
   alterarItem: (id: string, campos: CamposItem, erro?: string) => Promise<boolean>;
   /** Marca ou desmarca a ocorrência atual de uma tarefa recorrente. Não mexe no status da linha. */
   alternarDiaria: (id: string, concluir: boolean) => Promise<boolean>;
   adicionarItem: (grupoId: string, dados: DadosNovoItem) => Promise<ChecklistItem | null>;
+  /** Cria subtarefa herdando lista/repetição/prazo da mãe quando couber. */
+  adicionarSubtarefa: (maeId: string, titulo: string) => Promise<ChecklistItem | null>;
   removerItem: (id: string) => Promise<boolean>;
+  /** Quantas subtarefas (toda a árvore) seriam apagadas com a mãe. */
+  contarDescendentes: (id: string) => number;
   adicionarGrupo: (nome: string, cor: ChecklistCor) => Promise<ChecklistGrupo | null>;
   alterarGrupo: (id: string, campos: CamposGrupo, erro?: string) => Promise<boolean>;
   /** Some da grade (e da dos membros) até ser restaurada; os itens ficam guardados. */
@@ -175,6 +187,31 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
   const alterarItem: AcoesChecklist["alterarItem"] = async (id, campos, erroMsg = "Não foi possível salvar o item") => {
     const antes = itens.find((i) => i.id === id);
     if (!antes) return false;
+
+    // Sub não muda de lista sozinha.
+    if (antes.parent_id && campos.grupo_id && campos.grupo_id !== antes.grupo_id) {
+      toast.error("Subtarefa permanece na lista da tarefa mãe.");
+      return false;
+    }
+
+    const mae = antes.parent_id ? itens.find((i) => i.id === antes.parent_id) : null;
+    if (mae && campos.prazo !== undefined && !prazoSubValido(campos.prazo, mae.prazo)) {
+      toast.error("O prazo da subtarefa não pode passar o da mãe.");
+      return false;
+    }
+    if (mae && (campos.diaria !== undefined || campos.dias_semana !== undefined)) {
+      if (!mae.diaria) {
+        toast.error("A tarefa mãe não se repete.");
+        return false;
+      }
+      const diasTentativa = campos.dias_semana !== undefined ? campos.dias_semana : antes.dias_semana;
+      const diariaTentativa = campos.diaria !== undefined ? campos.diaria : antes.diaria;
+      if (diariaTentativa && precisouAjustarDias(mae.dias_semana, diasTentativa)) {
+        campos = { ...campos, dias_semana: ajustarDiasSubAMae(mae.dias_semana, diasTentativa) };
+        toast.success("Dias da subtarefa ajustados para caber na repetição da mãe.");
+      }
+    }
+
     const destinoId = campos.grupo_id ?? antes.grupo_id;
     const origemDiaria = Boolean(todosGrupos.find((g) => g.id === antes.grupo_id)?.diaria);
     const destino = todosGrupos.find((g) => g.id === destinoId) ?? null;
@@ -184,14 +221,52 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
     if (Object.keys(gravar).length === 0) return true;
     const nova = conclusaoAoReprogramar(antes, { ...antes, ...gravar }, conclusoes.conclusoes, hoje);
     const novas = nova ? [nova] : [];
-    setItens((prev) => prev.map((i) => (i.id === id ? { ...i, ...gravar } : i)));
+
+    // Herança: prazo/dias das subs quando a mãe muda.
+    const ajustesSubs: { id: string; campos: CamposItem; antes: ChecklistItem }[] = [];
+    if (!antes.parent_id) {
+      const filhos = descendentesDe(itens, id);
+      const prazoMae = gravar.prazo !== undefined ? gravar.prazo : antes.prazo;
+      const diasMae = gravar.dias_semana !== undefined ? gravar.dias_semana : antes.dias_semana;
+      const diariaMae = gravar.diaria !== undefined ? gravar.diaria : antes.diaria;
+      for (const sub of filhos) {
+        const patch: CamposItem = {};
+        if (prazoMae && sub.prazo && sub.prazo > prazoMae) patch.prazo = prazoMae;
+        if (diariaMae === false && sub.diaria) {
+          patch.diaria = false;
+          patch.dias_semana = null;
+        } else if (diariaMae && precisouAjustarDias(diasMae, sub.dias_semana)) {
+          patch.dias_semana = ajustarDiasSubAMae(diasMae, sub.dias_semana);
+          patch.diaria = true;
+        }
+        if (Object.keys(patch).length) ajustesSubs.push({ id: sub.id, campos: patch, antes: sub });
+      }
+      if (ajustesSubs.length) toast.success("Subtarefas ajustadas para seguir a mãe.");
+    }
+
+    const grupoNovo = gravar.grupo_id;
+    setItens((prev) =>
+      prev.map((i) => {
+        if (i.id === id) return { ...i, ...gravar };
+        if (grupoNovo && idsDaArvore(prev, id).includes(i.id) && i.id !== id) return { ...i, grupo_id: grupoNovo };
+        const aj = ajustesSubs.find((a) => a.id === i.id);
+        return aj ? { ...i, ...aj.campos } : i;
+      }),
+    );
     conclusoes.incluir(novas);
     try {
       await atualizarItem(id, gravar);
+      await Promise.all(ajustesSubs.map((a) => atualizarItem(a.id, a.campos)));
       await marcarConclusoes(novas, usuarioId);
       return true;
     } catch (err) {
-      setItens((prev) => prev.map((i) => (i.id === id ? antes : i)));
+      setItens((prev) =>
+        prev.map((i) => {
+          if (i.id === id) return antes;
+          const aj = ajustesSubs.find((a) => a.id === i.id);
+          return aj ? aj.antes : i;
+        }),
+      );
       conclusoes.retirar(novas);
       toast.error(`${erroMsg}: ${mensagem(err)}`);
       return false;
@@ -214,11 +289,12 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
 
   const adicionarItem: AcoesChecklist["adicionarItem"] = async (grupoId, dados) => {
     try {
-      const { nivel, urgencia, ...resto } = dados;
+      const { nivel, urgencia, parent_id, ...resto } = dados;
       const novo = await criarItem({
         ...resto,
         grupo_id: grupoId,
-        ordem: ordemNoFim(itens.filter((i) => i.grupo_id === grupoId)),
+        parent_id: parent_id ?? null,
+        ordem: ordemEntreIrmaos(itens, parent_id ?? null, grupoId),
         criado_por: usuarioId,
         ...(nivel != null ? { nivel } : {}),
         ...(urgencia != null ? { urgencia } : {}),
@@ -231,6 +307,18 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
     }
   };
 
+  const adicionarSubtarefa: AcoesChecklist["adicionarSubtarefa"] = async (maeId, titulo) => {
+    const mae = itens.find((i) => i.id === maeId);
+    if (!mae) return null;
+    return adicionarItem(mae.grupo_id, {
+      titulo,
+      parent_id: maeId,
+      diaria: mae.diaria,
+      dias_semana: mae.dias_semana,
+      prazo: mae.prazo,
+    });
+  };
+
   const trazerItem: AcoesChecklist["trazerItem"] = async (id) => {
     try {
       const [item] = await buscarItens([id]);
@@ -240,15 +328,23 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
     }
   };
 
+  const contarDescendentes: AcoesChecklist["contarDescendentes"] = (id) => descendentesDe(itens, id).length;
+
   const removerItem: AcoesChecklist["removerItem"] = async (id) => {
     const antes = itens.find((i) => i.id === id);
     if (!antes) return false;
-    setItens((prev) => prev.filter((i) => i.id !== id));
+    const arvore = idsDaArvore(itens, id);
+    const removidos = itens.filter((i) => arvore.includes(i.id));
+    setItens((prev) => prev.filter((i) => !arvore.includes(i.id)));
     try {
-      await excluirItem(id);
+      await excluirItem(id, arvore);
       return true;
     } catch (err) {
-      setItens((prev) => upsertPorId(prev, antes));
+      setItens((prev) => {
+        let prox = prev;
+        for (const r of removidos) prox = upsertPorId(prox, r);
+        return prox;
+      });
       toast.error(`Não foi possível excluir o item: ${mensagem(err)}`);
       return false;
     }
@@ -339,7 +435,9 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
     alterarItem,
     alternarDiaria,
     adicionarItem,
+    adicionarSubtarefa,
     removerItem,
+    contarDescendentes,
     adicionarGrupo,
     alterarGrupo,
     arquivarGrupo,

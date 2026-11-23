@@ -16,6 +16,8 @@ export type ContextoLinhas = {
   ciente: (lote: LoteEnvio) => void;
   /** Falso para item aguardando resposta de envio ou de lista compartilhada só para leitura. */
   podeAlterar: (itemId: string) => boolean;
+  /** Título da mãe, quando o item de atenção é subtarefa. */
+  tituloMaeDe?: (itemId: string) => string | null;
 };
 
 const MOTIVOS: Record<MotivoItemChecklist, Pick<LinhaAtencaoDados, "icone" | "cor" | "chip">> = {
@@ -80,11 +82,17 @@ export function linhaPessoal(i: ItemAtencao, ctx: ContextoLinhas): LinhaAtencaoD
       const { item, motivo } = i;
       const podeAlterar = ctx.podeAlterar(item.id);
       const ocorrencia = motivo === "atrasada" ? ocorrenciaAtual(item) : null;
+      const mae = ctx.tituloMaeDe?.(item.id);
+      const base = ocorrencia
+        ? `${rotuloDias(item.dias_semana)} · ${textoEra(ocorrencia)}`
+        : item.prazo
+          ? `Prazo ${formatarPrazo(item.prazo)}`
+          : "Sem prazo";
       return {
         id: i.id,
         ...MOTIVOS[motivo],
         texto: item.titulo,
-        detalhe: ocorrencia ? `${rotuloDias(item.dias_semana)} · ${textoEra(ocorrencia)}` : item.prazo ? `Prazo ${formatarPrazo(item.prazo)}` : "Sem prazo",
+        detalhe: mae ? `↳ em ${mae} · ${base}` : base,
         onAbrir: () => ctx.abrirChecklist(item.id),
         acao:
           motivo === "fixado"

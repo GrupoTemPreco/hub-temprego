@@ -6,7 +6,7 @@ import type { ChecklistCor, ChecklistGrupo, ChecklistItem, ChecklistMembro } fro
 
 export const COLUNAS_GRUPO = "id, dono_id, nome, cor, ordem, arquivado, arquivado_em, diaria, dias_semana, criado_em";
 const COLUNAS_ITEM =
-  "id, grupo_id, criado_por, titulo, observacao, nivel, urgencia, prazo, status, diaria, dias_semana, fixado, ordem, concluido_em, criado_em, atualizado_em";
+  "id, grupo_id, parent_id, criado_por, titulo, observacao, nivel, urgencia, prazo, status, diaria, dias_semana, fixado, ordem, concluido_em, criado_em, atualizado_em";
 
 export const NOME_GRUPO_INICIAL = "Minhas tarefas";
 export const COR_GRUPO_PADRAO: ChecklistCor = "azul";
@@ -19,12 +19,23 @@ export type CamposGrupo = Partial<
 export type CamposItem = Partial<
   Pick<
     ChecklistItem,
-    "grupo_id" | "titulo" | "observacao" | "nivel" | "urgencia" | "prazo" | "status" | "diaria" | "dias_semana" | "fixado" | "ordem"
+    | "grupo_id"
+    | "parent_id"
+    | "titulo"
+    | "observacao"
+    | "nivel"
+    | "urgencia"
+    | "prazo"
+    | "status"
+    | "diaria"
+    | "dias_semana"
+    | "fixado"
+    | "ordem"
   >
 >;
 
 export type NovoItem = Pick<ChecklistItem, "grupo_id" | "titulo" | "ordem" | "criado_por"> &
-  Partial<Pick<ChecklistItem, "observacao" | "nivel" | "urgencia" | "diaria" | "dias_semana">>;
+  Partial<Pick<ChecklistItem, "parent_id" | "observacao" | "nivel" | "urgencia" | "diaria" | "dias_semana" | "prazo">>;
 
 function falhar(error: { message: string } | null) {
   if (error) throw new Error(error.message);
@@ -98,7 +109,10 @@ export async function atualizarItem(id: string, campos: CamposItem) {
   falhar(error);
 }
 
-export async function excluirItem(id: string) {
+/** Apaga a tarefa e, via cascade, a árvore. Limpa o storage de todos os anexos antes. */
+export async function excluirItem(id: string, idsArvore: string[] = [id]) {
+  const { removerArquivosStorageDaTarefa } = await import("@/lib/checklistAnexos");
+  for (const tarefaId of idsArvore) await removerArquivosStorageDaTarefa(tarefaId);
   const { error } = await supabase.from("checklist_itens").delete().eq("id", id);
   falhar(error);
 }

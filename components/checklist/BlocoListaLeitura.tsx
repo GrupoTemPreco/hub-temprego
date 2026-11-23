@@ -1,8 +1,10 @@
 "use client";
 
+import { Fragment, useState } from "react";
 import { origemDosCampos, type CamposOrigem } from "@/lib/checklistOrigem";
 import type { ChecklistGrupo, ChecklistItem } from "@/lib/types/shell";
 import { classeCorGrupo } from "@/lib/checklistOpcoes";
+import { contagemSubs, filhosDiretos, raizesVisiveis } from "@/lib/checklistSubtarefas";
 import { ItemConteudo } from "./ItemLinha";
 import { DiariaChip } from "./ItemChips";
 import { RecebidaDeLista } from "./RecebidaDe";
@@ -15,9 +17,7 @@ const nada = () => {};
 type Props = {
   lista: ChecklistGrupo & CamposOrigem;
   itens: ChecklistItem[];
-  /** Sem cabeçalho quando quem usa já mostra a faixa e o nome (ex.: listas arquivadas). */
   cabecalho?: boolean;
-  /** Recolhida: só a faixa. Quem chama guarda o estado (memória ou localStorage). */
   minimizada?: boolean;
   onAlternarMinimizada?: () => void;
   onAbrirItem?: (item: ChecklistItem) => void;
@@ -26,7 +26,7 @@ type Props = {
   compartilhamento?: SeloCompartilhamento | null;
 };
 
-/** Lista em leitura: mesmo visual do checklist, sem arrastar, sem checkbox e sem menus; concluídos recolhidos. */
+/** Lista em leitura: árvore de subtarefas com setinha; sem arrastar/checkbox/menus. */
 export function BlocoListaLeitura({
   lista,
   itens,
@@ -39,7 +39,39 @@ export function BlocoListaLeitura({
 }: Props) {
   const pendentes = itens.filter((i) => i.status !== "feito").sort((a, b) => a.ordem - b.ordem);
   const concluidos = itens.filter((i) => i.status === "feito").sort((a, b) => a.ordem - b.ordem);
+  const raizes = raizesVisiveis(pendentes);
+  const [abertas, setAbertas] = useState<Record<string, boolean>>({});
   const abrir = onAbrirItem ?? nada;
+
+  function renderNo(item: ChecklistItem, nivel: number) {
+    const cont = contagemSubs(itens, item.id);
+    const aberta = Boolean(abertas[item.id]);
+    const filhos = filhosDiretos(itens, item.id);
+    return (
+      <Fragment key={item.id}>
+        <li className={item.id === destaqueId ? "bg-blue-500/10" : undefined}>
+          <ItemConteudo
+            item={item}
+            somenteLeitura
+            repeticaoLista={lista}
+            onAbrir={() => abrir(item)}
+            nivelIndent={nivel}
+            subs={
+              cont.total > 0
+                ? {
+                    feitas: cont.feitas,
+                    total: cont.total,
+                    aberta,
+                    onAlternar: () => setAbertas((p) => ({ ...p, [item.id]: !aberta })),
+                  }
+                : null
+            }
+          />
+        </li>
+        {aberta && filhos.map((f) => renderNo(f, nivel + 1))}
+      </Fragment>
+    );
+  }
 
   return (
     <section className="rounded-xl border border-borda bg-superficie">
@@ -74,15 +106,11 @@ export function BlocoListaLeitura({
       {!minimizada && (
         <>
           <ul className="divide-y divide-borda">
-            {pendentes.map((item) => (
-              <li key={item.id} className={item.id === destaqueId ? "bg-blue-500/10" : undefined}>
-                <ItemConteudo item={item} somenteLeitura repeticaoLista={lista} onAbrir={() => abrir(item)} />
-              </li>
-            ))}
-            {pendentes.length === 0 && <li className="px-3 py-3 text-xs text-texto/40">Nenhum item pendente.</li>}
+            {raizes.map((item) => renderNo(item, 0))}
+            {raizes.length === 0 && <li className="px-3 py-3 text-xs text-texto/40">Nenhum item pendente.</li>}
           </ul>
           <ConcluidosSecao
-            itens={concluidos}
+            itens={raizesVisiveis(concluidos)}
             somenteLeitura
             autorDe={() => undefined}
             onAbrir={abrir}

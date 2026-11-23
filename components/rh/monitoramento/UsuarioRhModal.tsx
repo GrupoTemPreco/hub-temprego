@@ -4,8 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Avatar } from "@/components/ui/Avatar";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
+import { ContagemAnexosProvider, useContagemAnexos } from "@/components/checklist/anexos/ContagemAnexosContext";
 import { DetalheTarefaLeitura } from "@/components/checklist/DetalheTarefaLeitura";
 import { useListasMinimizadas } from "@/components/checklist/useListasMinimizadas";
+import { contarAnexosPorTarefas } from "@/lib/checklistAnexos";
 import { carregarDetalheRh, type DetalheUsuarioRh, type ResumoUsuarioRh } from "@/lib/rhMonitoramento";
 import { formatarHoras } from "@/lib/rhRegras";
 import { AcessoRelativo, NumeroAlerta, PercentualPrazo, SetoresChips } from "./IndicadoresRh";
@@ -33,7 +35,16 @@ function Indicador({ rotulo, children }: { rotulo: string; children: ReactNode }
 type Props = { usuario: ResumoUsuarioRh; dias: number; agora: number; onClose: () => void };
 
 /** Detalhe em leitura. Cabeçalho e abas ficam fixos; só o miolo rola. */
-export function UsuarioRhModal({ usuario, dias, agora, onClose }: Props) {
+export function UsuarioRhModal(props: Props) {
+  return (
+    <ContagemAnexosProvider>
+      <UsuarioRhModalConteudo {...props} />
+    </ContagemAnexosProvider>
+  );
+}
+
+function UsuarioRhModalConteudo({ usuario, dias, agora, onClose }: Props) {
+  const { hidratar } = useContagemAnexos();
   const [aba, setAba] = useState<Aba>("checklist");
   const [detalhe, setDetalhe] = useState<DetalheUsuarioRh | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -43,12 +54,20 @@ export function UsuarioRhModal({ usuario, dias, agora, onClose }: Props) {
   useEffect(() => {
     let vivo = true;
     carregarDetalheRh(usuario.usuario_id)
-      .then((d) => vivo && setDetalhe(d))
+      .then(async (d) => {
+        if (!vivo) return;
+        setDetalhe(d);
+        try {
+          hidratar(await contarAnexosPorTarefas(d.itens.map((i) => i.id)));
+        } catch {
+          hidratar({});
+        }
+      })
       .catch((err) => vivo && setErro(err instanceof Error ? err.message : String(err)));
     return () => {
       vivo = false;
     };
-  }, [usuario.usuario_id]);
+  }, [usuario.usuario_id, hidratar]);
 
   const tarefa = detalhe?.itens.find((item) => item.id === tarefaId) ?? null;
   const nomeLista = detalhe?.listas.find((lista) => lista.id === tarefa?.grupo_id)?.nome ?? "—";
@@ -140,6 +159,8 @@ export function UsuarioRhModal({ usuario, dias, agora, onClose }: Props) {
                 item={tarefa}
                 nomeLista={nomeLista}
                 envios={detalhe?.envios ?? []}
+                itens={detalhe?.itens ?? []}
+                onAbrirItem={(id) => setTarefaId(id)}
                 onFechar={() => setTarefaId(null)}
               />
             </aside>

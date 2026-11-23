@@ -4,12 +4,15 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { TextoCortado } from "@/components/ui/Tooltip";
+import { useUsuarioAtual } from "@/components/hub/UsuarioAtualProvider";
 import { NivelChip, UrgenciaChip } from "@/components/checklist/ItemChips";
 import { STATUS_DESTINATARIO } from "@/components/checklist/envios/textosLote";
 import { descricaoRecorrencia } from "@/lib/checklistDiarias";
 import { origemDosCampos, type CamposOrigem } from "@/lib/checklistOrigem";
 import { formatarDataHoraSP } from "@/lib/datas";
 import type { ChecklistEnvio, ChecklistItem } from "@/lib/types/shell";
+import { AnexosSecao } from "./anexos/AnexosSecao";
+import { filhosDiretos } from "@/lib/checklistSubtarefas";
 import { RecebidaDeTarefa } from "./RecebidaDe";
 
 export type EnvioLeitura = Pick<
@@ -24,7 +27,10 @@ type Props = {
   item: ChecklistItem & CamposOrigem;
   nomeLista: string;
   envios: EnvioLeitura[];
+  /** Itens do usuário (para listar subtarefas no RH). */
+  itens?: ChecklistItem[];
   onFechar: () => void;
+  onAbrirItem?: (id: string) => void;
 };
 
 function prazoLegivel(prazo: string | null) {
@@ -50,11 +56,13 @@ function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 }
 
 /** Detalhe da tarefa só para leitura. Quem abre decide onde encaixar (painel, modal). */
-export function DetalheTarefaLeitura({ item, nomeLista, envios, onFechar }: Props) {
+export function DetalheTarefaLeitura({ item, nomeLista, envios, itens = [], onFechar, onAbrirItem }: Props) {
+  const usuario = useUsuarioAtual();
   const historico = envios
     .filter((envio) => envio.item_id === item.id)
     .sort((a, b) => b.criado_em.localeCompare(a.criado_em));
   const descricao = item.observacao?.trim();
+  const filhos = filhosDiretos(itens, item.id);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -86,6 +94,28 @@ export function DetalheTarefaLeitura({ item, nomeLista, envios, onFechar }: Prop
           <Dado rotulo="Concluída em">{item.concluido_em ? formatarDataHoraSP(item.concluido_em) : "—"}</Dado>
           <Dado rotulo="Recorrência">{descricaoRecorrencia(item)}</Dado>
         </dl>
+
+        {filhos.length > 0 && (
+          <section className="space-y-2">
+            <h4 className="text-[11px] uppercase tracking-wide text-texto/45">Subtarefas</h4>
+            <ul className="space-y-1">
+              {filhos.map((f) => (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    className="w-full truncate rounded-md border border-borda px-2 py-1.5 text-left text-sm hover:bg-superficie-hover"
+                    onClick={() => onAbrirItem?.(f.id)}
+                  >
+                    <span className={f.status === "feito" ? "text-texto/45 line-through" : ""}>{f.titulo}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <AnexosSecao tarefaId={item.id} usuarioId={usuario.id} podeEditar={false} />
+
         {historico.length > 0 && (
           <section className="space-y-2">
             <h4 className="text-[11px] uppercase tracking-wide text-texto/45">Histórico de envio</h4>

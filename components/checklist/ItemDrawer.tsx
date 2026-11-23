@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Send, Trash2 } from "lucide-react";
+import { Plus, Send, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
@@ -20,8 +20,13 @@ import { CAMPO, Campo, CampoSelect } from "./Campos";
 import { CampoRepetir, camposDaRepeticao, repeticaoDe, repeticaoValida, type Repeticao } from "./CampoRepetir";
 import { useAcoesEnvioItem } from "./envios/AcoesEnvioItem";
 import { ItemDrawerEnvio } from "./envios/ItemDrawerEnvio";
+import { AnexosSecao } from "./anexos/AnexosSecao";
+import { useContagemAnexos } from "./anexos/ContagemAnexosContext";
+import { CriarSubInline } from "./subtarefas/CriarSubInline";
 import { RecebidaDeTarefa } from "./RecebidaDe";
 import { useChecklistEnvios } from "./envios/ChecklistEnviosProvider";
+import { useUsuarioAtual } from "@/components/hub/UsuarioAtualProvider";
+import { ehSubtarefa, podeAdicionarSubtarefa, mapaPorId, prazoSubValido } from "@/lib/checklistSubtarefas";
 
 type Form = {
   titulo: string;
@@ -77,27 +82,57 @@ type Props = {
   item: ChecklistItem;
   /** Grupos para onde o item pode ser movido (os que o usuário pode editar). */
   grupos: ChecklistGrupo[];
+  /** Todos os itens visíveis (para subtarefas / mãe). */
+  itens?: ChecklistItem[];
   /** Grupo compartilhado só para leitura. */
   somenteLeitura?: boolean;
+  /** Dono ou membro do compartilhamento: anexar/renomear/excluir. */
+  podeGerirAnexos?: boolean;
+  qtdDescendentes?: number;
+  onAdicionarSub?: (titulo: string) => Promise<boolean>;
+  onAbrirItem?: (id: string) => void;
   onClose: () => void;
   onSalvar: (campos: CamposItem) => Promise<boolean>;
   onExcluir: () => Promise<boolean>;
 };
 
 /** Use `key={item.id}` para o formulário recomeçar ao trocar de item. */
-export function ItemDrawer({ item, grupos, somenteLeitura: grupoSoLeitura = false, onClose, onSalvar, onExcluir }: Props) {
-  const { origemDaTarefa } = useChecklistEnvios();
+export function ItemDrawer({
+  item,
+  grupos,
+  itens = [],
+  somenteLeitura: grupoSoLeitura = false,
+  podeGerirAnexos = true,
+  qtdDescendentes = 0,
+  onAdicionarSub,
+  onAbrirItem,
+  onClose,
+  onSalvar,
+  onExcluir,
+}: Props) {
+  const usuario = useUsuarioAtual();
+  const { origemDaTarefa, nomeDe } = useChecklistEnvios();
+  const { definir: definirContagem } = useContagemAnexos();
   const envios = useAcoesEnvioItem();
   const situacao = envios?.situacao(item) ?? null;
   const somenteLeitura = grupoSoLeitura || situacao?.tipo === "aguardando";
   const [form, setForm] = useState<Form>(() => formDe(item));
   const [salvando, setSalvando] = useState(false);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const [criandoSub, setCriandoSub] = useState(false);
   const alterar = (mudancas: Partial<Form>) => setForm((f) => ({ ...f, ...mudancas }));
   const listaDoFormulario = Boolean(grupos.find((g) => g.id === form.grupo_id)?.diaria);
   const segueLista = item.diaria || Boolean(grupos.find((g) => g.id === item.grupo_id)?.diaria);
+  const sub = ehSubtarefa(item);
+  const mae = item.parent_id ? itens.find((i) => i.id === item.parent_id) : null;
+  const filhos = itens.filter((i) => i.parent_id === item.id).sort((a, b) => a.ordem - b.ordem);
+  const podeSub = podeAdicionarSubtarefa(item, mapaPorId(itens));
+  const repeticaoTravada = Boolean(sub && mae && !mae.diaria);
 
   async function salvar() {
+    if (mae && !prazoSubValido(form.prazo || null, mae.prazo)) {
+      return;
+    }
     const campos = camposAlterados(item, form);
     if (Object.keys(campos).length === 0) return onClose();
     setSalvando(true);
@@ -125,7 +160,10 @@ export function ItemDrawer({ item, grupos, somenteLeitura: grupoSoLeitura = fals
         <Button variant="ghost" className="text-rose-300 hover:text-rose-200" onClick={() => setConfirmandoExclusao(true)}>
           <Trash2 className="h-4 w-4" /> Excluir
         </Button>
-        {envios && item.status !== "feito" && !(situacao?.tipo === "todos" && situacao.lote.pendentes.length > 0) && (
+        {envios &&
+          !sub &&
+          item.status !== "feito" &&
+          !(situacao?.tipo === "todos" && situacao.lote.pendentes.length > 0) && (
           <Button
             variant="ghost"
             disabled={segueLista}
@@ -199,14 +237,20 @@ export function ItemDrawer({ item, grupos, somenteLeitura: grupoSoLeitura = fals
                 type="date"
                 className={CAMPO}
                 value={form.prazo}
+                max={mae?.prazo ?? undefined}
                 onChange={(e) => alterar({ prazo: e.target.value })}
               />
+              {mae?.prazo && (
+                <p className="mt-1 text-[11px] text-texto/40">Não pode passar o prazo da mãe ({mae.prazo.split("-").reverse().join("/")}).</p>
+              )}
             </Campo>
           </div>
 
           <CampoRepetir
             valor={form.repeticao}
             sempreRepete={listaDoFormulario}
+            disabled={repeticaoTravada}
+            dica={repeticaoTravada ? "A tarefa mãe não se repete" : undefined}
             onChange={(repeticao) => alterar({ repeticao })}
           />
 
@@ -218,12 +262,63 @@ export function ItemDrawer({ item, grupos, somenteLeitura: grupoSoLeitura = fals
             <Toggle label="Fixado" checked={form.fixado} onChange={(v) => alterar({ fixado: v })} />
           </div>
         </fieldset>
+
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-[11px] uppercase tracking-wide text-texto/45">Subtarefas</h4>
+            {!somenteLeitura && onAdicionarSub && podeSub && (
+              <Button size="sm" variant="ghost" onClick={() => setCriandoSub(true)}>
+                <Plus className="h-3.5 w-3.5" /> Subtarefa
+              </Button>
+            )}
+          </div>
+          {filhos.length === 0 && !criandoSub ? (
+            <p className="text-xs text-texto/40">Nenhuma subtarefa.</p>
+          ) : (
+            <ul className="space-y-1">
+              {filhos.map((f) => (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    className="w-full truncate rounded-md border border-borda px-2 py-1.5 text-left text-sm hover:bg-superficie-hover"
+                    onClick={() => onAbrirItem?.(f.id)}
+                  >
+                    <span className={f.status === "feito" ? "text-texto/45 line-through" : ""}>{f.titulo}</span>
+                  </button>
+                </li>
+              ))}
+              {criandoSub && onAdicionarSub && (
+                <CriarSubInline
+                  onCriar={onAdicionarSub}
+                  onCancelar={() => setCriandoSub(false)}
+                />
+              )}
+            </ul>
+          )}
+          {!podeSub && !somenteLeitura && (
+            <p className="text-[11px] text-texto/40">Profundidade máxima de subtarefas.</p>
+          )}
+        </section>
+
+        <AnexosSecao
+          tarefaId={item.id}
+          usuarioId={usuario.id}
+          podeEditar={podeGerirAnexos}
+          nomeDe={nomeDe}
+          onContagem={definirContagem}
+        />
       </div>
 
       <ConfirmDialog
         open={confirmandoExclusao}
         title="Excluir item?"
-        description={`"${item.titulo}" será apagado de vez.`}
+        description={
+          qtdDescendentes > 0
+            ? `"${item.titulo}" será apagado de vez. Isso também vai excluir ${qtdDescendentes} subtarefa${
+                qtdDescendentes === 1 ? "" : "s"
+              }.`
+            : `"${item.titulo}" será apagado de vez.`
+        }
         confirmLabel="Excluir"
         danger
         loading={salvando}

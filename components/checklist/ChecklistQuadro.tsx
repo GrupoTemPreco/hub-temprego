@@ -122,6 +122,7 @@ export function ChecklistQuadro({ grupos, itens, filtros, colunas, acoes, acesso
                 grupo={grupo}
                 acesso={acessoDe(grupo.id)}
                 visao={doGrupo}
+                itensGrupo={itens.filter((i) => i.grupo_id === grupo.id)}
                 ordemManual={filtros.ordenacao === "manual"}
                 pelaAlca={pelaAlca}
                 acoes={acoes}
