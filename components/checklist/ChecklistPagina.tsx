@@ -213,10 +213,7 @@ function ChecklistPaginaConteudo() {
             grupos={grupos.filter((g) => acessoDe(g.id).podeEditar)}
             itens={itens}
             somenteLeitura={!acessoDe(itemAberto.grupo_id).podeEditar}
-            podeGerirAnexos={
-              acessoDe(itemAberto.grupo_id).dono ||
-              acessoDe(itemAberto.grupo_id).membros.some((m) => m.usuario_id === usuario.id)
-            }
+            podeGerirAnexos={acessoDe(itemAberto.grupo_id).podeEditar}
             qtdDescendentes={acoes.contarDescendentes(itemAberto.id)}
             onAdicionarSub={(titulo) => acoes.adicionarSubtarefa(itemAberto.id, titulo).then(Boolean)}
             onAbrirItem={(id) => itemUrl.abrir(id)}
