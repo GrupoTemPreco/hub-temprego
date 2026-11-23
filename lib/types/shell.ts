@@ -199,6 +199,8 @@ export type ChecklistStatus = "a_fazer" | "em_andamento" | "feito";
 export type ChecklistItem = {
   id: string;
   grupo_id: string;
+  /** Null = raiz. Subtarefa aponta para a mãe (até 3 níveis). */
+  parent_id: string | null;
   criado_por: string | null;
   titulo: string;
   observacao: string | null;
@@ -228,6 +230,31 @@ export type ChecklistMembro = {
   adicionado_em: string;
   /** Posição do grupo na grade do membro (a do dono fica em checklist_grupos.ordem). */
   ordem: number | null;
+};
+
+export type ChecklistAnexoTipo = "arquivo" | "link";
+export type ChecklistAnexoProvedor =
+  | "google_sheets"
+  | "google_docs"
+  | "google_slides"
+  | "google_drive"
+  | "onedrive"
+  | "outro";
+
+/** Anexos da tarefa (shell.checklist_anexos). Arquivos no bucket tickets-anexos. */
+export type ChecklistAnexo = {
+  id: string;
+  tarefa_id: string;
+  tipo: ChecklistAnexoTipo;
+  nome: string;
+  nome_original: string | null;
+  storage_path: string | null;
+  url: string | null;
+  provedor: ChecklistAnexoProvedor | null;
+  mime_type: string | null;
+  tamanho_bytes: number | null;
+  criado_por: string | null;
+  criado_em: string;
 };
 
 /** "encerrado": outra pessoa do mesmo lote já aceitou. */

@@ -118,16 +118,22 @@ export function useArrastoChecklist({ grupos, itens, filtros, moverItem, moverGr
     const destino = grupoDoAlvo(over);
     const atual = itensExibidos.find((i) => i.id === arrastado.id);
     if (!destino || !atual || destino === atual.grupo_id) return;
+    // Subtarefa não muda de lista (fica com a mãe).
+    if (atual.parent_id) return;
 
     let ordem: number;
     if (manual) {
-      const lista = (visao.get(destino)?.pendentes ?? []).filter((i) => i.id !== arrastado.id);
+      const lista = (visao.get(destino)?.pendentes ?? []).filter(
+        (i) => i.id !== arrastado.id && !i.parent_id,
+      );
       const alvo = lerId(over.id);
-      const k = alvo.tipo === "i" ? lista.findIndex((i) => i.id === alvo.id) : -1;
+      const overItem = alvo.tipo === "i" ? itensExibidos.find((i) => i.id === alvo.id) : null;
+      const alvoRaizId = overItem?.parent_id ? overItem.parent_id : overItem?.id;
+      const k = alvoRaizId ? lista.findIndex((i) => i.id === alvoRaizId) : -1;
       const indice = k < 0 ? lista.length : ficaAbaixo(active, over) ? k + 1 : k;
       ordem = ordemNaPosicao(lista, indice);
     } else {
-      ordem = ordemNoFim(itens.filter((i) => i.grupo_id === destino && i.id !== arrastado.id));
+      ordem = ordemNoFim(itens.filter((i) => i.grupo_id === destino && i.id !== arrastado.id && !i.parent_id));
     }
     setProvisorio({ itemId: arrastado.id, grupoId: destino, ordem });
   }
@@ -147,19 +153,39 @@ export function useArrastoChecklist({ grupos, itens, filtros, moverItem, moverGr
     const exibido = itensExibidos.find((i) => i.id === itemId);
     if (!original || !exibido) return;
 
+    // Sub: só reordena entre irmãs, nunca muda de lista.
+    if (original.parent_id && exibido.grupo_id !== original.grupo_id) return;
+
     let ordem = exibido.ordem;
     const alvo = lerId(over.id);
     if (manual && alvo.tipo === "i") {
-      const lista = visao.get(exibido.grupo_id)?.pendentes ?? [];
-      const de = lista.findIndex((i) => i.id === itemId);
-      const para = lista.findIndex((i) => i.id === alvo.id);
+      const parent = original.parent_id ?? null;
+      const lista = (visao.get(exibido.grupo_id)?.pendentes ?? []).filter(
+        (i) => (i.parent_id ?? null) === parent || (!parent && !i.parent_id),
+      );
+      // Para raízes, visao ainda traz subs: filtra só irmãs / raízes.
+      const irmas = parent
+        ? itens.filter((i) => i.parent_id === parent && i.grupo_id === exibido.grupo_id)
+        : (visao.get(exibido.grupo_id)?.pendentes ?? []).filter((i) => !i.parent_id);
+      const de = irmas.findIndex((i) => i.id === itemId);
+      let para = irmas.findIndex((i) => i.id === alvo.id);
+      const overItem = itensExibidos.find((i) => i.id === alvo.id);
+      if (para < 0 && overItem && parent && overItem.parent_id === parent) {
+        para = irmas.findIndex((i) => i.id === overItem.id);
+      }
+      if (!parent && overItem?.parent_id) {
+        para = irmas.findIndex((i) => i.id === overItem.parent_id);
+      }
       if (de >= 0 && para >= 0 && de !== para) {
-        const semEle = arrayMove(lista, de, para).filter((i) => i.id !== itemId);
+        const semEle = arrayMove(irmas, de, para).filter((i) => i.id !== itemId);
         ordem = ordemNaPosicao(semEle, para);
+      } else if (lista.length) {
+        // mantém ordem calculada no provisório
       }
     }
 
     const mudouGrupo = exibido.grupo_id !== original.grupo_id;
+    if (original.parent_id && mudouGrupo) return;
     if (!mudouGrupo && ordem === original.ordem) return;
     moverItem(itemId, mudouGrupo ? { grupo_id: exibido.grupo_id, ordem } : { ordem });
   }

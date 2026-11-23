@@ -66,6 +66,11 @@ export function PrecisaAtencao({ checklist, admin, altura }: Props) {
       const editavel = item ? checklist?.acessoDe(item.grupo_id).podeEditar : false;
       return Boolean(editavel) && envios.situacaoDoItem(itemId)?.tipo !== "aguardando";
     },
+    tituloMaeDe: (itemId) => {
+      const item = (itensChecklist ?? checklist?.itens)?.find((i) => i.id === itemId);
+      if (!item?.parent_id) return null;
+      return (itensChecklist ?? checklist?.itens)?.find((i) => i.id === item.parent_id)?.titulo ?? null;
+    },
   };
   const linhas = [...pessoais.map((i) => linhaPessoal(i, contexto)), ...(admin ? linhasAdmin(admin) : [])];
 
