@@ -11,8 +11,10 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useUsuarioAtual } from "@/components/hub/UsuarioAtualProvider";
 import { COR_GRUPO_PADRAO, NOME_GRUPO_INICIAL, type CamposItem } from "@/lib/checklist";
+import { contarAnexosPorTarefas } from "@/lib/checklistAnexos";
 import { FILTROS_PADRAO, montarVisao, ordemNoFim, type FiltrosChecklist } from "@/lib/checklistRegras";
 import type { ChecklistEnvio, ChecklistEnvioLista, ChecklistItem } from "@/lib/types/shell";
+import { ContagemAnexosProvider, useContagemAnexos } from "./anexos/ContagemAnexosContext";
 import { useChecklistDados } from "./useChecklistDados";
 import { useItemNaUrl, useParametroUrl } from "./useItemNaUrl";
 import { destinoDoLote } from "./envios/textosLote";
@@ -43,8 +45,17 @@ type Painel =
 
 /** Conteúdo da aba Checklist do Início. Exige <Suspense> acima (?item= e ?painel= na URL). */
 export function ChecklistPagina() {
+  return (
+    <ContagemAnexosProvider>
+      <ChecklistPaginaConteudo />
+    </ContagemAnexosProvider>
+  );
+}
+
+function ChecklistPaginaConteudo() {
   const usuario = useUsuarioAtual();
   const envios = useChecklistEnvios();
+  const { hidratar: hidratarAnexos } = useContagemAnexos();
   const { grupos, gruposProprios, itens, carregando, erro, acoes, acessoDe } = useChecklistDados(usuario.id);
   const itemUrl = useItemNaUrl();
   // Enviadas fica na URL para o "Abrir" do aviso de aceite levar direto ao drawer.
@@ -69,6 +80,20 @@ export function ChecklistPagina() {
   const toast = useToast();
   const arquivadas = useListasArquivadas({ usuarioId: usuario.id, restaurarNaGrade: acoes.restaurarGrupo });
   const [arquivadasAberto, setArquivadasAberto] = useState(false);
+
+  useEffect(() => {
+    if (carregando || itens.length === 0) {
+      if (!carregando && itens.length === 0) hidratarAnexos({});
+      return;
+    }
+    let vivo = true;
+    contarAnexosPorTarefas(itens.map((i) => i.id))
+      .then((mapa) => vivo && hidratarAnexos(mapa))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [carregando, itens, hidratarAnexos]);
   // Arquivar pela grade também atualiza o contador do botão "Arquivadas".
   const acoesDoQuadro = {
     ...acoes,
@@ -186,7 +211,15 @@ export function ChecklistPagina() {
             key={itemAberto.id}
             item={itemAberto}
             grupos={grupos.filter((g) => acessoDe(g.id).podeEditar)}
+            itens={itens}
             somenteLeitura={!acessoDe(itemAberto.grupo_id).podeEditar}
+            podeGerirAnexos={
+              acessoDe(itemAberto.grupo_id).dono ||
+              acessoDe(itemAberto.grupo_id).membros.some((m) => m.usuario_id === usuario.id)
+            }
+            qtdDescendentes={acoes.contarDescendentes(itemAberto.id)}
+            onAdicionarSub={(titulo) => acoes.adicionarSubtarefa(itemAberto.id, titulo).then(Boolean)}
+            onAbrirItem={(id) => itemUrl.abrir(id)}
             onClose={itemUrl.fechar}
             onSalvar={(campos) => salvarItem(itemAberto.id, campos)}
             onExcluir={() => acoes.removerItem(itemAberto.id)}

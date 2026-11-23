@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { classeCorGrupo } from "@/lib/checklistOpcoes";
@@ -11,8 +11,7 @@ import { camposDaLista } from "@/lib/checklistDiarias";
 import type { VisaoGrupo } from "@/lib/checklistRegras";
 import type { ChecklistGrupo, ChecklistItem } from "@/lib/types/shell";
 import type { AcoesChecklist } from "./useChecklistDados";
-import { idGrupo, idItem, idLista } from "./useArrastoChecklist";
-import { ItemArrastavel } from "./ItemLinha";
+import { idGrupo, idLista } from "./useArrastoChecklist";
 import { DiariaChip } from "./ItemChips";
 import { RecebidaDeLista } from "./RecebidaDe";
 import { AdicionarRapido } from "./AdicionarRapido";
@@ -25,15 +24,16 @@ import { ListaProgressoModal } from "./envios/ListaProgressoModal";
 import { destinoDoLote } from "./envios/textosLote";
 import { AvataresMembros } from "./membros/AvataresMembros";
 import { CompartilharGrupoModal } from "./membros/CompartilharGrupoModal";
+import { ListaComArvore } from "./subtarefas/ListaComArvore";
 import { TopoLista, contagemLista, ignorarRecolher } from "./TopoLista";
-
-/** Fora da ordenação manual os itens não se reposicionam dentro do grupo. */
-const semReordenar: SortingStrategy = () => null;
+import { raizesVisiveis } from "@/lib/checklistSubtarefas";
 
 type Props = {
   grupo: ChecklistGrupo;
   acesso: AcessoGrupo;
   visao: VisaoGrupo;
+  /** Todos os itens do grupo (para montar a árvore de subtarefas). */
+  itensGrupo: ChecklistItem[];
   ordemManual: boolean;
   pelaAlca: boolean;
   acoes: AcoesChecklist;
@@ -48,6 +48,7 @@ export function GrupoBloco({
   grupo,
   acesso,
   visao,
+  itensGrupo,
   ordemManual,
   pelaAlca,
   acoes,
@@ -103,12 +104,7 @@ export function GrupoBloco({
   // Avatares: para o dono, os membros; para o membro, o dono e os outros membros.
   const pessoas = acesso.dono ? acesso.membros.map((m) => m.usuario_id) : [acesso.donoId, ...acesso.membros.map((m) => m.usuario_id)];
   const autorDe = (item: ChecklistItem) => (acesso.compartilhado && item.criado_por ? nomeDe(item.criado_por) : undefined);
-
-  const alternarFeito = (item: ChecklistItem) =>
-    item.diaria
-      ? acoes.alternarDiaria(item.id, item.status !== "feito")
-      : acoes.alterarItem(item.id, { status: item.status === "feito" ? "a_fazer" : "feito" });
-  const alternarFixado = (item: ChecklistItem) => acoes.alterarItem(item.id, { fixado: !item.fixado });
+  const concluidosRaiz = raizesVisiveis(visao.concluidos);
 
   return (
     <section
@@ -198,27 +194,18 @@ export function GrupoBloco({
 
       {!minimizada && (
         <div className={travada ? "opacity-50 grayscale" : undefined}>
-          <SortableContext
-            items={visao.pendentes.map((i) => idItem(i.id))}
-            strategy={ordemManual ? verticalListSortingStrategy : semReordenar}
-          >
-            <ul ref={setListaRef} className="min-h-10 divide-y divide-borda">
-              {visao.pendentes.map((item) => (
-                <ItemArrastavel
-                  key={item.id}
-                  item={item}
-                  pelaAlca={pelaAlca}
-                  editavel={acesso.podeEditar}
-                  autor={autorDe(item)}
-                  onAbrir={() => onAbrirItem(item)}
-                  onAlternarFeito={() => void alternarFeito(item)}
-                  onAlternarFixado={() => void alternarFixado(item)}
-                  repeticaoLista={grupo}
-                />
-              ))}
-              {visao.pendentes.length === 0 && <li className="px-3 py-3 text-xs text-texto/40">Nenhum item pendente.</li>}
-            </ul>
-          </SortableContext>
+          <ListaComArvore
+            itensGrupo={itensGrupo}
+            pendentes={visao.pendentes}
+            ordemManual={ordemManual}
+            pelaAlca={pelaAlca}
+            editavel={acesso.podeEditar}
+            acoes={acoes}
+            autorDe={autorDe}
+            repeticaoLista={grupo}
+            onAbrirItem={onAbrirItem}
+            setListaRef={setListaRef}
+          />
 
           {acesso.podeEditar && (
             <AdicionarRapido
@@ -229,14 +216,14 @@ export function GrupoBloco({
           )}
 
           <ConcluidosSecao
-            itens={visao.concluidos}
+            itens={concluidosRaiz}
             somenteLeitura={!acesso.podeEditar}
             autorDe={autorDe}
             onAbrir={onAbrirItem}
             onReabrir={(item) =>
               void (item.diaria ? acoes.alternarDiaria(item.id, false) : acoes.alterarItem(item.id, { status: "a_fazer" }))
             }
-            onAlternarFixado={(item) => void alternarFixado(item)}
+            onAlternarFixado={(item) => void acoes.alterarItem(item.id, { fixado: !item.fixado })}
             repeticaoLista={grupo}
           />
         </div>
