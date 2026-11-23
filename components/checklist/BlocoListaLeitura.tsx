@@ -7,6 +7,7 @@ import { ItemConteudo } from "./ItemLinha";
 import { DiariaChip } from "./ItemChips";
 import { RecebidaDeLista } from "./RecebidaDe";
 import { ConcluidosSecao } from "./ConcluidosSecao";
+import { SeloCompartilhamentoLista, type SeloCompartilhamento } from "./SeloCompartilhamento";
 import { TopoLista, contagemLista, ignorarRecolher } from "./TopoLista";
 
 const nada = () => {};
@@ -21,6 +22,8 @@ type Props = {
   onAlternarMinimizada?: () => void;
   onAbrirItem?: (item: ChecklistItem) => void;
   destaqueId?: string | null;
+  /** Selo do monitoramento RH (compartilhamento); opcional fora do RH. */
+  compartilhamento?: SeloCompartilhamento | null;
 };
 
 /** Lista em leitura: mesmo visual do checklist, sem arrastar, sem checkbox e sem menus; concluídos recolhidos. */
@@ -32,6 +35,7 @@ export function BlocoListaLeitura({
   onAlternarMinimizada,
   onAbrirItem,
   destaqueId = null,
+  compartilhamento = null,
 }: Props) {
   const pendentes = itens.filter((i) => i.status !== "feito").sort((a, b) => a.ordem - b.ordem);
   const concluidos = itens.filter((i) => i.status === "feito").sort((a, b) => a.ordem - b.ordem);
@@ -43,7 +47,10 @@ export function BlocoListaLeitura({
         <>
           <div className={`h-1.5 rounded-t-xl ${classeCorGrupo(lista.cor)}`} />
           <TopoLista minimizada={minimizada} onAlternar={onAlternarMinimizada}>
-            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-texto">{lista.nome}</h3>
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-sm font-semibold text-texto">{lista.nome}</h3>
+              <SeloCompartilhamentoLista selo={compartilhamento} />
+            </div>
             <RecebidaDeLista origem={origemDosCampos(lista.recebida_de_nome, lista.recebida_em)} />
             {lista.diaria && (
               <span className="shrink-0" {...ignorarRecolher}>

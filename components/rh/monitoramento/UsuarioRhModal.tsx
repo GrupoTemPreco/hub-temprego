@@ -119,6 +119,7 @@ export function UsuarioRhModal({ usuario, dias, agora, onClose }: Props) {
                 <p className="text-sm text-texto-suave">Carregando...</p>
               ) : aba === "checklist" ? (
                 <AbaChecklistRh
+                  usuarioId={usuario.usuario_id}
                   listas={detalhe.listas}
                   itens={detalhe.itens}
                   minimizadas={minimizadas}

@@ -36,7 +36,12 @@ export type ItemRh = ChecklistItem &
     feita_na_ocorrencia?: boolean;
     atrasada?: boolean;
   };
-export type ListaRh = ChecklistGrupo & CamposOrigem;
+/** dono_nome / membros_nomes vêm da RPC quando a lista tem compartilhamento. */
+export type ListaRh = ChecklistGrupo &
+  CamposOrigem & {
+    dono_nome?: string | null;
+    membros_nomes?: string[];
+  };
 export type EnvioRh = ChecklistEnvio & { de_nome: string | null; para_nome: string | null };
 export type DetalheUsuarioRh = { listas: ListaRh[]; itens: ItemRh[]; envios: EnvioRh[] };
 
@@ -77,9 +82,21 @@ export async function carregarResumoRh(dias: PeriodoRh): Promise<ResumoUsuarioRh
   return ((data ?? []) as Record<string, unknown>[]).map(normalizar);
 }
 
+function normalizarLista(lista: ListaRh): ListaRh {
+  const nomes = lista.membros_nomes;
+  return {
+    ...lista,
+    membros_nomes: Array.isArray(nomes) ? nomes.filter((n): n is string => typeof n === "string") : [],
+  };
+}
+
 export async function carregarDetalheRh(usuarioId: string): Promise<DetalheUsuarioRh> {
   const { data, error } = await supabase.rpc("rh_checklist_usuario", { p_usuario_id: usuarioId });
   falhar(error);
   const d = (data ?? {}) as Partial<DetalheUsuarioRh>;
-  return { listas: d.listas ?? [], itens: (d.itens ?? []).map(comStatusRh), envios: d.envios ?? [] };
+  return {
+    listas: (d.listas ?? []).map(normalizarLista),
+    itens: (d.itens ?? []).map(comStatusRh),
+    envios: d.envios ?? [],
+  };
 }

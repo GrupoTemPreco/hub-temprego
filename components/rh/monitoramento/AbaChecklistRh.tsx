@@ -4,19 +4,21 @@ import { ListChecks } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { BlocoListaLeitura } from "@/components/checklist/BlocoListaLeitura";
 import type { ListasMinimizadas } from "@/components/checklist/useListasMinimizadas";
-import type { ChecklistGrupo, ChecklistItem } from "@/lib/types/shell";
-import type { ItemRh } from "@/lib/rhMonitoramento";
+import type { ChecklistItem } from "@/lib/types/shell";
+import { seloCompartilhamento } from "@/components/checklist/SeloCompartilhamento";
+import type { ItemRh, ListaRh } from "@/lib/rhMonitoramento";
 
 type Props = {
-  listas: ChecklistGrupo[];
+  usuarioId: string;
+  listas: ListaRh[];
   itens: ItemRh[];
   minimizadas: ListasMinimizadas;
   selecionadoId: string | null;
   onAbrirItem: (item: ChecklistItem) => void;
 };
 
-/** Listas ativas da pessoa (as arquivadas ficam fora). A grade ignora checklist_colunas. */
-export function AbaChecklistRh({ listas, itens, minimizadas, selecionadoId, onAbrirItem }: Props) {
+/** Listas ativas da pessoa (próprias e compartilhadas; arquivadas ficam fora). */
+export function AbaChecklistRh({ usuarioId, listas, itens, minimizadas, selecionadoId, onAbrirItem }: Props) {
   const ativas = listas.filter((l) => !l.arquivado).sort((a, b) => a.ordem - b.ordem);
   if (ativas.length === 0) return <EmptyState icon={ListChecks} title="Nenhuma lista ativa" compact />;
 
@@ -33,6 +35,7 @@ export function AbaChecklistRh({ listas, itens, minimizadas, selecionadoId, onAb
             onAlternarMinimizada={() => minimizadas.definir(lista.id, !minimizada)}
             onAbrirItem={onAbrirItem}
             destaqueId={selecionadoId}
+            compartilhamento={seloCompartilhamento(usuarioId, lista)}
           />
         );
       })}
