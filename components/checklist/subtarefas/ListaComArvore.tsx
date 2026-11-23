@@ -7,6 +7,7 @@ import { useUsuarioAtual } from "@/components/hub/UsuarioAtualProvider";
 import type { RepeticaoLista } from "@/lib/checklistDiarias";
 import {
   contagemSubs,
+  filhosAtivosNoDia,
   filhosDiretos,
   mapaPorId,
   podeAdicionarSubtarefa,
@@ -59,8 +60,7 @@ export function ListaComArvore({
     if (item.diaria) return acoes.alternarDiaria(item.id, true);
 
     if (!forcarArvore && !item.parent_id) {
-      const filhos = filhosDiretos(itensGrupo, item.id);
-      const pend = filhos.filter((f) => f.status !== "feito").length;
+      const pend = filhosAtivosNoDia(itensGrupo, item.id).filter((f) => f.status !== "feito").length;
       if (pend > 0) {
         setConfirmarMae({ item, pendentes: pend });
         return false;
@@ -68,7 +68,7 @@ export function ListaComArvore({
     }
 
     if (forcarArvore) {
-      const filhos = filhosDiretos(itensGrupo, item.id).filter((f) => f.status !== "feito");
+      const filhos = filhosAtivosNoDia(itensGrupo, item.id).filter((f) => f.status !== "feito");
       for (const f of filhos) {
         if (f.diaria) await acoes.alternarDiaria(f.id, true);
         else await acoes.alterarItem(f.id, { status: "feito" });

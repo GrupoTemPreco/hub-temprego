@@ -80,6 +80,16 @@ export function temDiasEspecificos(item: Pick<ChecklistItem, "diaria" | "dias_se
   return item.diaria && normalizarDias(item.dias_semana) !== null;
 }
 
+/**
+ * Vale para contagem/sugestão/concluir-todas de subtarefas.
+ * Sem repetição: sempre conta. Todo dia: conta. Dias específicos: só no dia programado.
+ */
+export function programadaNaData(item: Pick<ChecklistItem, "diaria" | "dias_semana">, data = hojeSP()) {
+  if (!item.diaria) return true;
+  const dias = normalizarDias(item.dias_semana);
+  return !dias || dias.includes(diaDaSemana(data));
+}
+
 function programado(dias: number[] | null, data: string) {
   return !dias || dias.includes(diaDaSemana(data));
 }

@@ -1,11 +1,14 @@
-import { normalizarDias, mesmosDias } from "@/lib/checklistDiarias";
-import { ordemNoFim } from "@/lib/checklistRegras";
+import { normalizarDias, mesmosDias, programadaNaData } from "@/lib/checklistDiarias";
+import { hojeSP, ordemNoFim } from "@/lib/checklistRegras";
 import type { ChecklistItem } from "@/lib/types/shell";
 
 /** Mãe > sub > sub-da-sub. No 3º nível não dá para adicionar. */
 export const MAX_NIVEL_SUBTAREFA = 3;
 
-export type ItemComParent = Pick<ChecklistItem, "id" | "parent_id" | "grupo_id" | "ordem" | "status" | "titulo">;
+export type ItemComParent = Pick<
+  ChecklistItem,
+  "id" | "parent_id" | "grupo_id" | "ordem" | "status" | "titulo" | "diaria" | "dias_semana"
+>;
 
 export function mapaPorId<T extends { id: string }>(itens: T[]) {
   return new Map(itens.map((i) => [i.id, i]));
@@ -62,8 +65,13 @@ export function idsDaArvore(itens: ItemComParent[], raizId: string) {
   return [raizId, ...descendentesDe(itens, raizId).map((i) => i.id)];
 }
 
-export function contagemSubs(itens: ItemComParent[], parentId: string) {
-  const filhos = filhosDiretos(itens, parentId);
+/** Filhos diretos que contam no dia (ex.: sub só-quarta fora da quarta não entra). */
+export function filhosAtivosNoDia<T extends ItemComParent>(itens: T[], parentId: string, hoje = hojeSP()): T[] {
+  return filhosDiretos(itens, parentId).filter((f) => programadaNaData(f, hoje));
+}
+
+export function contagemSubs(itens: ItemComParent[], parentId: string, hoje = hojeSP()) {
+  const filhos = filhosAtivosNoDia(itens, parentId, hoje);
   return {
     total: filhos.length,
     feitas: filhos.filter((f) => f.status === "feito").length,

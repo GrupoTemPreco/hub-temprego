@@ -99,10 +99,8 @@ as $$
   );
 $$;
 
--- Dono sempre edita; membro com pode_editar também.
--- Compartilhamento “só leitura” (pode_editar = false): vê, não altera anexos.
--- Ajuste: a spec diz "Dono da lista e membros do compartilhamento podem anexar".
--- Inclui todos os membros (mesmo só leitura da lista).
+-- Dono da lista e membro com pode_editar: inserir/alterar/apagar anexos.
+-- Membro sem pode_editar e RH (pode_monitorar_rh): só leitura via pode_ver_checklist_tarefa.
 create or replace function shell.pode_gerir_anexo_checklist(p_tarefa_id uuid)
 returns boolean
 language sql
@@ -110,20 +108,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
-    select 1
-    from shell.checklist_itens i
-    join shell.checklist_grupos g on g.id = i.grupo_id
-    where i.id = p_tarefa_id
-      and (
-        g.dono_id = auth.uid()
-        or exists (
-          select 1
-          from shell.checklist_grupo_membros m
-          where m.grupo_id = g.id and m.usuario_id = auth.uid()
-        )
-      )
-  );
+  select shell.pode_editar_checklist_tarefa(p_tarefa_id);
 $$;
 
 revoke all on function shell.pode_ver_checklist_tarefa(uuid) from public, anon;
