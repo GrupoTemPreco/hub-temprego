@@ -15,7 +15,6 @@ import { useFerramentaAtiva } from "./FerramentaAtivaProvider";
 import { MenuIcon, menuIconKindAnalise, type MenuIconKind } from "./MenuIcon";
 import { SidebarDecoracao } from "./SidebarDecoracao";
 const MENUS_INDISPONIVEIS: Array<{ label: string; icon: MenuIconKind }> = [
-  { label: "RH", icon: "rh" },
   { label: "DP", icon: "dp" },
   { label: "Marketing", icon: "marketing" },
   { label: "Financeiro", icon: "financeiro" },
@@ -58,8 +57,11 @@ export function HubSidebar() {
   const noAdmin = pathname.startsWith("/admin");
   const noChecklist = calcularTelaAtual(pathname, ativa?.id ?? null, searchParams.get("aba")) === "checklist" && !ativa;
   const recebidosChecklist = useChecklistEnvios().qtdRecebidos;
-  // Sem permissão de RH, a seção continua como "em breve" (desabilitada).
   const podeRh = podeMonitorarRh(usuario);
+  const appEscala = buscarFerramenta("escala");
+  const podeEscala = podeAcessar(usuario, appEscala);
+  const destaqueEscala = destaqueDe(appEscala.id);
+  const naEscala = naHome && ativa?.id === appEscala.id;
   const noMonitoramento = pathname.startsWith(ROTA_RH_MONITORAMENTO);
   const [rhAberto, setRhAberto] = useState(noMonitoramento);
   // No celular o checklist precisa da largura toda; a sidebar fica recolhida e abre ao tocar.
@@ -187,20 +189,29 @@ export function HubSidebar() {
             )}
           </button>
 
-          {podeRh && (
+          <button
+            onClick={() => setRhAberto((prev) => !prev)}
+            title="RH"
+            aria-expanded={rhAberto}
+            className={classeItemPrincipal(
+              sidebarAberta,
+              (noMonitoramento || naEscala) && (!sidebarAberta || !rhAberto) ? "ativo" : "normal",
+            )}
+          >
+            <span className={`relative ${rotuloSpan}`}>
+              <MenuIcon kind="rh" className={menuIconSize} />
+              {sidebarAberta && "RH"}
+              {destaqueEscala && (!sidebarAberta || !rhAberto) && (
+                <PontoDestaque
+                  cor={destaqueEscala.cor}
+                  className={sidebarAberta ? "ml-0.5" : "absolute -right-1 -top-0.5"}
+                />
+              )}
+            </span>
+          </button>
+          {sidebarAberta && rhAberto && (
             <>
-              <button
-                onClick={() => setRhAberto((prev) => !prev)}
-                title="RH"
-                aria-expanded={rhAberto}
-                className={classeItemPrincipal(sidebarAberta, noMonitoramento && (!sidebarAberta || !rhAberto) ? "ativo" : "normal")}
-              >
-                <span className={rotuloSpan}>
-                  <MenuIcon kind="rh" className={menuIconSize} />
-                  {sidebarAberta && "RH"}
-                </span>
-              </button>
-              {sidebarAberta && rhAberto && (
+              {podeRh && (
                 <button
                   onClick={() => irPara(ROTA_RH_MONITORAMENTO)}
                   title="Monitoramento de tarefas"
@@ -214,10 +225,29 @@ export function HubSidebar() {
                   </span>
                 </button>
               )}
+              <button
+                onClick={() => {
+                  if (podeEscala) abrir(appEscala);
+                }}
+                title={podeEscala ? "Escala" : "Sem permissão para acessar"}
+                className={`w-full rounded-lg py-2 pl-7 pr-1.5 text-left text-base font-medium transition-colors ${
+                  naEscala
+                    ? "bg-superficie-hover text-texto"
+                    : podeEscala
+                      ? "text-texto/65 hover:bg-superficie-hover hover:text-texto"
+                      : "cursor-not-allowed text-texto-fraco"
+                }`}
+              >
+                <span className="flex w-full min-w-0 items-center gap-2">
+                  <MenuIcon kind="escala" className={menuIconSize} />
+                  <span className="min-w-0 flex-1 truncate">Escala</span>
+                  {destaqueEscala && <SeloDestaque texto={destaqueEscala.texto} cor={destaqueEscala.cor} />}
+                </span>
+              </button>
             </>
           )}
 
-          {MENUS_INDISPONIVEIS.filter((menu) => !(podeRh && menu.label === "RH")).map((menu) => (
+          {MENUS_INDISPONIVEIS.map((menu) => (
             <button
               key={menu.label}
               disabled

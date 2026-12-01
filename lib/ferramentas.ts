@@ -1,5 +1,5 @@
 export type Ferramenta = {
-  id: "estoque" | "financeiro" | "compras" | "inventario" | "checklist";
+  id: "estoque" | "financeiro" | "compras" | "inventario" | "checklist" | "escala";
   modulo: string;
   item: string;
   label: string;
@@ -51,6 +51,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     label: "Checklist lojas",
     url: "https://checklist-nu-nine.vercel.app/checklist",
   },
+  {
+    id: "escala",
+    modulo: "rh",
+    item: "escala",
+    label: "Escala",
+    url: "https://escala-frontend-indol.vercel.app",
+  },
 ];
 
 export function buscarFerramenta(id: Ferramenta["id"]): Ferramenta {
@@ -59,6 +66,9 @@ export function buscarFerramenta(id: Ferramenta["id"]): Ferramenta {
 
 /** Origem exata do painel de inventário: única aceita no postMessage (nos dois sentidos). */
 export const ORIGEM_INVENTARIO = process.env.NEXT_PUBLIC_INVENTARIO_ORIGEM ?? "https://painel-inventario-delta.vercel.app";
+
+/** Origem exata da Escala: única aceita no postMessage (nos dois sentidos). */
+export const ORIGEM_ESCALA = process.env.NEXT_PUBLIC_ESCALA_ORIGEM ?? "https://escala-frontend-indol.vercel.app";
 
 /** Itens do submenu "Análises" da sidebar, com o rótulo exibido no menu. */
 export const ITENS_ANALISES = [

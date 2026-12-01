@@ -6,7 +6,8 @@ export type PermissaoKey =
   | "checklist.preencher"
   | "checklist.preencher_supervisao"
   | "checklist.analise"
-  | "rh.monitoramento";
+  | "rh.monitoramento"
+  | "rh.escala";
 
 export type PermissaoDisponivel = {
   key: PermissaoKey;
@@ -63,6 +64,12 @@ export const PERMISSOES_DISPONIVEIS: PermissaoDisponivel[] = [
     label: "RH > Monitoramento de tarefas",
     modulo: "rh",
     item: "monitoramento",
+  },
+  {
+    key: "rh.escala",
+    label: "RH > Escala",
+    modulo: "rh",
+    item: "escala",
   },
 ];
 

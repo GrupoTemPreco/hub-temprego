@@ -9,6 +9,7 @@ export type MenuIconKind =
   | "tarefas"
   | "rh"
   | "monitoramento"
+  | "escala"
   | "dp"
   | "marketing"
   | "admin";
@@ -98,6 +99,15 @@ export function MenuIcon({ kind, className }: { kind: MenuIconKind; className?: 
           <rect x="4" y="4" width="16" height="16" rx="2" />
           <path d="m8 12 2 2 4-4" />
           <path d="M8 17h8" />
+        </svg>
+      );
+    case "escala":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={common}>
+          <rect x="3" y="4.5" width="18" height="16" rx="2" />
+          <path d="M3 9.5h18" />
+          <path d="M8 3v3.5" />
+          <path d="M16 3v3.5" />
         </svg>
       );
     case "dp":
