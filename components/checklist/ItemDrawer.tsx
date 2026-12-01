@@ -40,7 +40,7 @@ type Form = {
   repeticao: Repeticao;
 };
 
-function formDe(item: ChecklistItem): Form {
+function formDe(item: ChecklistItem, repeticaoTravada = false): Form {
   return {
     titulo: item.titulo,
     observacao: item.observacao ?? "",
@@ -50,7 +50,8 @@ function formDe(item: ChecklistItem): Form {
     urgencia: item.urgencia,
     prazo: item.prazo ?? "",
     fixado: item.fixado,
-    repeticao: repeticaoDe(item),
+    // Travada = mãe sem repetição: nunca mostra "repete" com o campo desabilitado.
+    repeticao: repeticaoTravada ? { modo: "nao", dias: [1, 2, 3, 4, 5] } : repeticaoDe(item),
   };
 }
 
@@ -116,24 +117,32 @@ export function ItemDrawer({
   const envios = useAcoesEnvioItem();
   const situacao = envios?.situacao(item) ?? null;
   const somenteLeitura = grupoSoLeitura || situacao?.tipo === "aguardando";
-  const [form, setForm] = useState<Form>(() => formDe(item));
+  const sub = ehSubtarefa(item);
+  const mae = item.parent_id ? itens.find((i) => i.id === item.parent_id) : null;
+  const repeticaoTravada = Boolean(sub && mae && !mae.diaria);
+  const [form, setForm] = useState<Form>(() => formDe(item, repeticaoTravada));
   const [salvando, setSalvando] = useState(false);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const [criandoSub, setCriandoSub] = useState(false);
   const alterar = (mudancas: Partial<Form>) => setForm((f) => ({ ...f, ...mudancas }));
   const listaDoFormulario = Boolean(grupos.find((g) => g.id === form.grupo_id)?.diaria);
   const segueLista = item.diaria || Boolean(grupos.find((g) => g.id === item.grupo_id)?.diaria);
-  const sub = ehSubtarefa(item);
-  const mae = item.parent_id ? itens.find((i) => i.id === item.parent_id) : null;
   const filhos = itens.filter((i) => i.parent_id === item.id).sort((a, b) => a.ordem - b.ordem);
   const podeSub = podeAdicionarSubtarefa(item, mapaPorId(itens));
-  const repeticaoTravada = Boolean(sub && mae && !mae.diaria);
 
   async function salvar() {
     if (mae && !prazoSubValido(form.prazo || null, mae.prazo)) {
       return;
     }
     const campos = camposAlterados(item, form);
+    // Sub com mãe sem repetição: força desligar, mesmo se o item ainda estiver inconsistente.
+    if (repeticaoTravada && item.diaria) {
+      campos.diaria = false;
+      campos.dias_semana = null;
+    } else if (repeticaoTravada) {
+      delete campos.diaria;
+      delete campos.dias_semana;
+    }
     if (Object.keys(campos).length === 0) return onClose();
     setSalvando(true);
     const ok = await onSalvar(campos);

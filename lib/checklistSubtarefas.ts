@@ -123,6 +123,25 @@ export function precisouAjustarDias(
   return !mesmosDias(ajustado, diasSub);
 }
 
+/**
+ * Quando a repetição da mãe muda: desliga a árvore, liga quem não tinha própria,
+ * ou corta dias que saíram da janela da mãe. Null = sub já está ok.
+ */
+export function ajusteRepeticaoSubPorMae(
+  sub: Pick<ChecklistItem, "diaria" | "dias_semana">,
+  mae: Pick<ChecklistItem, "diaria" | "dias_semana">,
+): Pick<ChecklistItem, "diaria" | "dias_semana"> | null {
+  if (!mae.diaria) {
+    if (!sub.diaria) return null;
+    return { diaria: false, dias_semana: null };
+  }
+  if (!sub.diaria) {
+    return { diaria: true, dias_semana: normalizarDias(mae.dias_semana) };
+  }
+  if (!precisouAjustarDias(mae.dias_semana, sub.dias_semana)) return null;
+  return { diaria: true, dias_semana: ajustarDiasSubAMae(mae.dias_semana, sub.dias_semana) };
+}
+
 /** Prazo da sub não pode passar o da mãe (YYYY-MM-DD). */
 export function prazoSubValido(prazoSub: string | null | undefined, prazoMae: string | null | undefined) {
   if (!prazoMae || !prazoSub) return true;

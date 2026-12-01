@@ -23,6 +23,7 @@ import {
   diariaAoMudarDeLista,
   feitaNaOcorrencia,
   marcarConclusoes,
+  mesmosDias,
   ocorrenciaAtual,
   qtdConcluidasAntesDeHoje,
 } from "@/lib/checklistDiarias";
@@ -41,6 +42,7 @@ import { useAcoesMembros, type AcoesMembros } from "./useAcoesMembros";
 import { useConclusoesHoje } from "./useConclusoesHoje";
 import { aplicarRepeticaoLista, type NovaRepeticaoLista } from "./repeticaoLista";
 import {
+  ajusteRepeticaoSubPorMae,
   ajustarDiasSubAMae,
   descendentesDe,
   idsDaArvore,
@@ -222,26 +224,39 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
     const nova = conclusaoAoReprogramar(antes, { ...antes, ...gravar }, conclusoes.conclusoes, hoje);
     const novas = nova ? [nova] : [];
 
-    // Herança: prazo/dias das subs quando a mãe muda.
-    const ajustesSubs: { id: string; campos: CamposItem; antes: ChecklistItem }[] = [];
-    if (!antes.parent_id) {
-      const filhos = descendentesDe(itens, id);
+    // Herança: prazo e repetição das subs (toda a árvore sob este item) quando a mãe muda.
+    const ajustesSubs: { id: string; campos: CamposItem; antes: ChecklistItem; repeticao: boolean }[] = [];
+    const filhos = descendentesDe(itens, id);
+    if (filhos.length > 0) {
       const prazoMae = gravar.prazo !== undefined ? gravar.prazo : antes.prazo;
       const diasMae = gravar.dias_semana !== undefined ? gravar.dias_semana : antes.dias_semana;
       const diariaMae = gravar.diaria !== undefined ? gravar.diaria : antes.diaria;
+      const mudouRepeticao =
+        (gravar.diaria !== undefined && gravar.diaria !== antes.diaria) ||
+        (gravar.dias_semana !== undefined && !mesmosDias(gravar.dias_semana, antes.dias_semana));
+      const maeRep = { diaria: diariaMae, dias_semana: diasMae };
       for (const sub of filhos) {
         const patch: CamposItem = {};
+        let repeticao = false;
         if (prazoMae && sub.prazo && sub.prazo > prazoMae) patch.prazo = prazoMae;
-        if (diariaMae === false && sub.diaria) {
-          patch.diaria = false;
-          patch.dias_semana = null;
-        } else if (diariaMae && precisouAjustarDias(diasMae, sub.dias_semana)) {
-          patch.dias_semana = ajustarDiasSubAMae(diasMae, sub.dias_semana);
-          patch.diaria = true;
+        if (mudouRepeticao) {
+          const aj = ajusteRepeticaoSubPorMae(sub, maeRep);
+          if (aj) {
+            patch.diaria = aj.diaria;
+            patch.dias_semana = aj.dias_semana;
+            repeticao = true;
+          }
         }
-        if (Object.keys(patch).length) ajustesSubs.push({ id: sub.id, campos: patch, antes: sub });
+        if (Object.keys(patch).length) ajustesSubs.push({ id: sub.id, campos: patch, antes: sub, repeticao });
       }
-      if (ajustesSubs.length) toast.success("Subtarefas ajustadas para seguir a mãe.");
+      const nRep = ajustesSubs.filter((a) => a.repeticao).length;
+      if (nRep > 0) {
+        toast.success(
+          nRep === 1
+            ? "1 subtarefa ajustada para seguir a tarefa mãe"
+            : `${nRep} subtarefas ajustadas para seguir a tarefa mãe`,
+        );
+      }
     }
 
     const grupoNovo = gravar.grupo_id;
