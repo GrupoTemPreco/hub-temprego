@@ -70,6 +70,31 @@ export const ORIGEM_INVENTARIO = process.env.NEXT_PUBLIC_INVENTARIO_ORIGEM ?? "h
 /** Origem exata da Escala: única aceita no postMessage (nos dois sentidos). */
 export const ORIGEM_ESCALA = process.env.NEXT_PUBLIC_ESCALA_ORIGEM ?? "https://escala-frontend-indol.vercel.app";
 
+/** Origem de produção do Dashboard Financeiro. */
+export const ORIGEM_FINANCEIRO_PRODUCAO = "https://dashboard-financeiro-zeta.vercel.app";
+
+/**
+ * Endereço carregado no iframe do financeiro. Em produção é a URL do catálogo;
+ * numa prévia do hub dá para apontar para uma prévia do financeiro com NEXT_PUBLIC_FINANCEIRO_URL.
+ */
+export const URL_FINANCEIRO = process.env.NEXT_PUBLIC_FINANCEIRO_URL || buscarFerramenta("financeiro").url;
+
+/**
+ * Origens exatas aceitas no postMessage do financeiro: produção, a origem de URL_FINANCEIRO
+ * e as extras de NEXT_PUBLIC_FINANCEIRO_ORIGENS (separadas por vírgula, ex. prévias da Vercel).
+ */
+export const ORIGENS_FINANCEIRO: readonly string[] = Array.from(
+  new Set(
+    [
+      ORIGEM_FINANCEIRO_PRODUCAO,
+      new URL(URL_FINANCEIRO).origin,
+      ...(process.env.NEXT_PUBLIC_FINANCEIRO_ORIGENS ?? "").split(","),
+    ]
+      .map((o) => o.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ),
+);
+
 /** Itens do submenu "Análises" da sidebar, com o rótulo exibido no menu. */
 export const ITENS_ANALISES = [
   { id: "analise-estoque", label: "Estoque", app: buscarFerramenta("estoque") },

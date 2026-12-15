@@ -12,6 +12,7 @@ import { useFerramentaAtiva } from "@/components/hub/FerramentaAtivaProvider";
 import { MenuIcon } from "@/components/hub/MenuIcon";
 import { InventarioIframe } from "@/components/hub/InventarioIframe";
 import { EscalaIframe } from "@/components/hub/EscalaIframe";
+import { FinanceiroIframe } from "@/components/hub/FinanceiroIframe";
 import { InicioUsuario } from "@/components/inicio/InicioUsuario";
 import { buscarFerramenta, podeAcessar, srcIframe } from "@/lib/ferramentas";
 
@@ -183,6 +184,8 @@ function HomeConteudo() {
             <InventarioIframe />
           ) : active.id === "escala" ? (
             <EscalaIframe />
+          ) : active.id === "financeiro" ? (
+            <FinanceiroIframe />
           ) : (
             <iframe key={active.id} src={srcIframe(active, usuario)} className="min-h-0 w-full flex-1 border-none" />
           )}
