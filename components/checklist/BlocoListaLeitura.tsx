@@ -37,8 +37,9 @@ export function BlocoListaLeitura({
   destaqueId = null,
   compartilhamento = null,
 }: Props) {
-  const pendentes = itens.filter((i) => i.status !== "feito").sort((a, b) => a.ordem - b.ordem);
-  const concluidos = itens.filter((i) => i.status === "feito").sort((a, b) => a.ordem - b.ordem);
+  const naLista = itens.filter((i) => !i.aguardandoDia);
+  const pendentes = naLista.filter((i) => i.status !== "feito").sort((a, b) => a.ordem - b.ordem);
+  const concluidos = naLista.filter((i) => i.status === "feito").sort((a, b) => a.ordem - b.ordem);
   const raizes = raizesVisiveis(pendentes);
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
   const abrir = onAbrirItem ?? nada;

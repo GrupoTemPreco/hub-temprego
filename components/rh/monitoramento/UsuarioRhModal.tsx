@@ -124,13 +124,29 @@ function UsuarioRhModalConteudo({ usuario, dias, agora, onClose }: Props) {
                 <Indicador rotulo="Vencidos">
                   <NumeroAlerta valor={usuario.vencidos} />
                 </Indicador>
+                <Indicador rotulo="Não feitas no mês">
+                  <NumeroAlerta valor={usuario.nao_feitas_mes} />
+                </Indicador>
+                <Indicador rotulo="Feitas com atraso">{usuario.feitas_atraso_mes}</Indicador>
                 <Indicador rotulo="Concluídas">{usuario.concluidas}</Indicador>
                 <Indicador rotulo="% no prazo">
                   <PercentualPrazo usuario={usuario} />
                 </Indicador>
                 <Indicador rotulo="Tempo médio">{formatarHoras(usuario.tempo_medio_horas)}</Indicador>
               </div>
-              <p className="text-[11px] text-texto/40">Concluídas, % no prazo e tempo médio: últimos {dias} dias.</p>
+              <p className="text-[11px] text-texto/40">
+                Concluídas, % no prazo e tempo médio: últimos {dias} dias. Não feitas e feitas com atraso: mês atual.
+              </p>
+              {detalhe && detalhe.debitosMes.length > 0 && (
+                <ul className="space-y-1 text-xs text-texto/60">
+                  {detalhe.debitosMes.map((d) => (
+                    <li key={`${d.tarefa_id}-${d.data_devida}`}>
+                      {d.status === "nao_feita" ? "Não feita" : "Feita com atraso"} · {d.titulo} · {d.data_devida.split("-").reverse().join("/")}
+                      {d.compartilhada ? " · lista compartilhada" : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {erro ? (
                 <p className="text-sm text-rose-300">Não foi possível carregar: {erro}</p>

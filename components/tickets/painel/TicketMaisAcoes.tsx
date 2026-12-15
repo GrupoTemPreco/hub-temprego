@@ -32,7 +32,7 @@ export function TicketMaisAcoes({ ticket, onStatus, onPrioridade, onCategoria, o
       </Button>
 
       {aberto && (
-        <div className="absolute bottom-full right-0 z-20 mb-2 w-64 space-y-3 rounded-lg border border-borda bg-superficie-forte p-3 shadow-xl">
+        <div className="absolute bottom-full right-0 z-30 mb-2 w-64 space-y-3 rounded-lg border border-borda bg-superficie-forte p-3 shadow-xl">
           <label className="block">
             <span className="mb-1 block text-xs text-texto-suave">Status</span>
             <select

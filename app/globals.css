@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/*
+  Camadas de sobreposição (não usar outro z-index em overlay de página):
+  0 conteúdo
+  10 sidebar e barras grudadas no fluxo
+  20 balão de tickets e avisos sobre o conteúdo (não cobrem dropdown, drawer, modal nem toast)
+  30 dropdown e menu
+  40 drawer e o overlay escuro do drawer
+  50 modal, lightbox e o overlay escuro do modal
+  60 toast e aviso flutuante
+  70 tooltip
+*/
+
 /* Animações do balão de tickets (use com motion-safe: para respeitar prefers-reduced-motion) */
 @theme {
   --animate-balancar: balancar 0.6s ease-in-out;

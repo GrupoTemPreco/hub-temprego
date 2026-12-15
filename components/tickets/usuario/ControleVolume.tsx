@@ -55,7 +55,7 @@ export function ControleVolume({ className = "" }: { className?: string }) {
       </button>
 
       {aberto && (
-        <div className="absolute left-0 top-full z-20 mt-2 w-64 space-y-2 rounded-lg border border-borda bg-superficie-forte p-3 shadow-xl">
+        <div className="absolute left-0 top-full z-30 mt-2 w-64 space-y-2 rounded-lg border border-borda bg-superficie-forte p-3 shadow-xl">
           <label className="block text-xs text-texto/60">
             Volume dos avisos: <span className="font-medium text-texto">{pct(rascunho)}</span>
             <input

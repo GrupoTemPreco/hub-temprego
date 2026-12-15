@@ -37,7 +37,7 @@ export function Lightbox({ imagens, indice, onNavegar, onFechar }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label={atual.nome}
-      className="fixed inset-0 z-55 flex flex-col bg-black/90"
+      className="fixed inset-0 z-50 flex flex-col bg-black/90"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onFechar();
       }}

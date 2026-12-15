@@ -48,7 +48,7 @@ export function MenuContextoItem({
     <div
       ref={ref}
       style={{ left: posicao.x, top: posicao.y }}
-      className="fixed z-50 w-52 space-y-0.5 rounded-lg border border-borda bg-superficie-forte p-1.5 shadow-xl"
+      className="fixed z-30 w-52 space-y-0.5 rounded-lg border border-borda bg-superficie-forte p-1.5 shadow-xl"
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >

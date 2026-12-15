@@ -15,6 +15,7 @@ import { idGrupo, idLista } from "./useArrastoChecklist";
 import { DiariaChip } from "./ItemChips";
 import { RecebidaDeLista } from "./RecebidaDe";
 import { AdicionarRapido } from "./AdicionarRapido";
+import { AtrasadasSecao } from "./AtrasadasSecao";
 import { ConcluidosSecao } from "./ConcluidosSecao";
 import { GrupoMenu, type EnvioDaLista } from "./GrupoMenu";
 import { useChecklistEnvios } from "./envios/ChecklistEnviosProvider";
@@ -194,6 +195,12 @@ export function GrupoBloco({
 
       {!minimizada && (
         <div className={travada ? "opacity-50 grayscale" : undefined}>
+          <AtrasadasSecao
+            itens={visao.atrasadas}
+            podeEditar={acesso.podeEditar}
+            onConcluir={(item) => void acoes.concluirAtrasada(item)}
+            onOcultar={(item) => void acoes.ocultarAtrasada(item)}
+          />
           <ListaComArvore
             itensGrupo={itensGrupo}
             pendentes={visao.pendentes}

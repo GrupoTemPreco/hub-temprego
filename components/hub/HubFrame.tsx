@@ -14,7 +14,6 @@ import { FerramentaAtivaProvider } from "./FerramentaAtivaProvider";
 import { DestaquesMenuProvider } from "./DestaquesMenuProvider";
 import { HubSidebar } from "./HubSidebar";
 import { RegistroAcessoProvider } from "./RegistroAcesso";
-import { SeletorTema } from "./SeletorTema";
 import { TrocaSenhaObrigatoria } from "./TrocaSenhaObrigatoria";
 
 function Moldura({ children }: { children: ReactNode }) {
@@ -22,14 +21,7 @@ function Moldura({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
 
   // No celular a home tem telas próprias, sem sidebar.
-  if (isMobile && pathname === "/") {
-    return (
-      <>
-        <SeletorTema />
-        {children}
-      </>
-    );
-  }
+  if (isMobile && pathname === "/") return children;
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-fundo">
@@ -38,7 +30,6 @@ function Moldura({ children }: { children: ReactNode }) {
         <FaixasNotificacao />
         <div className="flex min-h-0 flex-1">{children}</div>
       </div>
-      <SeletorTema />
     </div>
   );
 }

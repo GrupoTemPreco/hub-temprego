@@ -18,7 +18,7 @@ export function NotificacaoAviso({ notificacao, onFechar, embutido = false }: Pr
     <div
       role="status"
       className={`flex w-80 max-w-full items-start gap-3 rounded-xl border p-4 shadow-2xl backdrop-blur ${estilo.caixa} ${
-        embutido ? "" : "fixed bottom-4 right-4 z-55"
+        embutido ? "" : "fixed bottom-4 right-4 z-60"
       }`}
     >
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${estilo.iconeCor}`} />

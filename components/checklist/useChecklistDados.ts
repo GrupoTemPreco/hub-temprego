@@ -40,6 +40,8 @@ import type { ChecklistCor, ChecklistGrupo, ChecklistItem, ChecklistMembro } fro
 import { upsertMembro, upsertPorId, useChecklistRealtime } from "./useChecklistRealtime";
 import { useAcoesMembros, type AcoesMembros } from "./useAcoesMembros";
 import { useConclusoesHoje } from "./useConclusoesHoje";
+import { aplicarOcorrencia, ocorrenciasPorTarefa } from "@/lib/checklistOcorrencias";
+import { useOcorrenciasChecklist } from "./useOcorrenciasChecklist";
 import { aplicarRepeticaoLista, type NovaRepeticaoLista } from "./repeticaoLista";
 import {
   ajusteRepeticaoSubPorMae,
@@ -80,6 +82,8 @@ export type AcoesChecklist = AcoesMembros & {
   definirRepeticaoLista: (grupoId: string, nova: NovaRepeticaoLista) => Promise<boolean>;
   /** Tarefas da lista feitas, mas não hoje (ao ligar a repetição elas voltam pendentes). */
   contarConcluidasAntesDeHoje: (grupoId: string) => number;
+  concluirAtrasada: (item: ChecklistItem) => Promise<boolean>;
+  ocultarAtrasada: (item: ChecklistItem) => Promise<boolean>;
 };
 
 /** Só grupos ativos ficam no estado. */
@@ -103,6 +107,7 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
   const { aoItemSair, listas: enviosLista } = useChecklistEnvios();
   const { aoListaSair, situacaoDaLista } = enviosLista;
   const conclusoes = useConclusoesHoje(usuarioId, habilitado);
+  const ocorrencias = useOcorrenciasChecklist(habilitado, conclusoes.dia);
   const [todosGrupos, setGrupos] = useState<ChecklistGrupo[]>([]);
   const [itens, setItens] = useState<ChecklistItem[]>([]);
   const [membros, setMembros] = useState<ChecklistMembro[]>([]);
@@ -169,11 +174,16 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
   const grupos = useMemo(() => gruposNaOrdemDaGrade(todosGrupos, membros, usuarioId), [todosGrupos, membros, usuarioId]);
   // Itens de listas arquivadas (ou que saíram) ficam no estado, mas não contam em nada: grade, "Meu checklist",
   // "Precisa da sua atenção" e contadores do Início usam só estes.
+  const mapaOcorrencias = useMemo(() => ocorrenciasPorTarefa(ocorrencias.linhas), [ocorrencias.linhas]);
   const itensAtivos = useMemo(() => {
     const ativas = new Set(todosGrupos.map((g) => g.id));
     const hoje = conclusoes.dia;
-    return itens.filter((i) => ativas.has(i.grupo_id)).map((item) => comStatusDoDia(item, conclusoes.conclusoes, hoje));
-  }, [itens, todosGrupos, conclusoes.conclusoes, conclusoes.dia]);
+    return itens.filter((i) => ativas.has(i.grupo_id)).map((item) => {
+      const linhas = mapaOcorrencias.get(item.id);
+      if (item.diaria && linhas?.length) return aplicarOcorrencia(item, linhas, hoje);
+      return comStatusDoDia(item, conclusoes.conclusoes, hoje);
+    });
+  }, [itens, todosGrupos, conclusoes.conclusoes, conclusoes.dia, mapaOcorrencias]);
   const porGrupo = useMemo(() => membrosPorGrupo(membros), [membros]);
   const acessoDe = useCallback(
     (grupoId: string): AcessoGrupo =>
@@ -291,13 +301,37 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
   const alternarDiaria: AcoesChecklist["alternarDiaria"] = async (id, concluir) => {
     const item = itens.find((i) => i.id === id);
     const data = item ? ocorrenciaAtual(item, hojeSP()) : null;
-    // Sem ocorrência ainda (antes do primeiro dia programado), não há o que marcar.
-    if (!data) return false;
+    if (!item || !data) return false;
     try {
-      await conclusoes.alternar(id, data, concluir);
+      await ocorrencias.concluir(item, data, concluir, usuarioId);
+      if (concluir) conclusoes.incluir([{ tarefaId: id, data }]);
+      else conclusoes.retirar([{ tarefaId: id, data }]);
       return true;
     } catch (err) {
       toast.error(`Não foi possível atualizar a tarefa diária: ${mensagem(err)}`);
+      return false;
+    }
+  };
+
+  const concluirAtrasada: AcoesChecklist["concluirAtrasada"] = async (item) => {
+    if (!item.ocorrenciaDevida) return false;
+    try {
+      await ocorrencias.concluir(item, item.ocorrenciaDevida, true, usuarioId);
+      conclusoes.incluir([{ tarefaId: item.id, data: item.ocorrenciaDevida }]);
+      return true;
+    } catch (err) {
+      toast.error(`Não foi possível concluir a atrasada: ${mensagem(err)}`);
+      return false;
+    }
+  };
+
+  const ocultarAtrasada: AcoesChecklist["ocultarAtrasada"] = async (item) => {
+    if (!item.ocorrenciaId) return false;
+    try {
+      await ocorrencias.ocultar(item.ocorrenciaId, usuarioId);
+      return true;
+    } catch (err) {
+      toast.error(`Não foi possível ocultar a atrasada: ${mensagem(err)}`);
       return false;
     }
   };
@@ -461,6 +495,8 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
     trazerItem,
     trazerGrupo,
     definirRepeticaoLista,
+    concluirAtrasada,
+    ocultarAtrasada,
     contarConcluidasAntesDeHoje: (grupoId) =>
       qtdConcluidasAntesDeHoje(
         itensAtivos.filter((i) => i.grupo_id === grupoId),
@@ -470,5 +506,16 @@ export function useChecklistDados(usuarioId: string, { criarGrupoInicial = true,
   };
   /** Só os grupos do próprio usuário (ex.: destino ao aceitar uma tarefa, como a RPC exige), menos os enviados aguardando resposta. */
   const gruposProprios = grupos.filter((g) => g.dono_id === usuarioId && situacaoDaLista(g.id)?.tipo !== "aguardando");
-  return { grupos, gruposProprios, itens: itensAtivos, carregando, erro, acoes, acessoDe };
+  const listasCompartilhadas = useMemo(() => new Set(membros.map((m) => m.grupo_id)), [membros]);
+  return {
+    grupos,
+    gruposProprios,
+    itens: itensAtivos,
+    carregando,
+    erro,
+    acoes,
+    acessoDe,
+    ocorrencias: ocorrencias.linhas,
+    listasCompartilhadas,
+  };
 }

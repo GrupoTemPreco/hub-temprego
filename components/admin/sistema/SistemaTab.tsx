@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Gauge } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { NavegarAba } from "../abas";
+import { FeriadosSecao } from "./FeriadosSecao";
 import { UsoEspaco } from "./UsoEspaco";
 import { LimpezaSecao } from "./LimpezaSecao";
 import { LimitesPlanoModal } from "./LimitesPlanoModal";
@@ -22,6 +23,7 @@ export function SistemaTab({ onNavegar }: { onNavegar: NavegarAba }) {
         </Button>
       </div>
       <UsoEspaco versao={versao} onAbrirTicket={(numero) => onNavegar("tickets", { ticket: String(numero) })} />
+      <FeriadosSecao />
       <LimpezaSecao onConcluido={recarregar} />
 
       {editandoLimites && <LimitesPlanoModal onClose={() => setEditandoLimites(false)} onSalvo={recarregar} />}

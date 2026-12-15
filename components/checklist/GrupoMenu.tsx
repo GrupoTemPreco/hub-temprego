@@ -124,7 +124,7 @@ export function GrupoMenu({
       </button>
 
       {aberto && (
-        <div className="absolute right-0 top-full z-20 mt-1 w-56 space-y-1 rounded-lg border border-borda bg-superficie-forte p-2 shadow-xl">
+        <div className="absolute right-0 top-full z-30 mt-1 w-56 space-y-1 rounded-lg border border-borda bg-superficie-forte p-2 shadow-xl">
           {dono && envio.aguardando && !envio.todos ? (
             <>
               <BotaoReenviarBase

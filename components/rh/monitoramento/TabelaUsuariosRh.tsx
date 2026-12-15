@@ -8,7 +8,7 @@ import { fracaoNoPrazo, formatarHoras } from "@/lib/rhRegras";
 import type { ResumoUsuarioRh } from "@/lib/rhMonitoramento";
 import { AcessoRelativo, NumeroAlerta, PercentualPrazo, SetoresChips } from "./IndicadoresRh";
 
-type Coluna = "nome" | "checklist" | "pendentes" | "criticos" | "vencidos" | "concluidas" | "prazo" | "tempo";
+type Coluna = "nome" | "checklist" | "pendentes" | "criticos" | "vencidos" | "nao_feitas_mes" | "feitas_atraso_mes" | "concluidas" | "prazo" | "tempo";
 type Ordem = { coluna: Coluna; crescente: boolean };
 
 const COLUNAS: Array<{ id: Coluna; rotulo: string; numero?: boolean }> = [
@@ -17,6 +17,8 @@ const COLUNAS: Array<{ id: Coluna; rotulo: string; numero?: boolean }> = [
   { id: "pendentes", rotulo: "Pendentes", numero: true },
   { id: "criticos", rotulo: "Críticos", numero: true },
   { id: "vencidos", rotulo: "Vencidos", numero: true },
+  { id: "nao_feitas_mes", rotulo: "Não feitas no mês", numero: true },
+  { id: "feitas_atraso_mes", rotulo: "Feitas com atraso", numero: true },
   { id: "concluidas", rotulo: "Concluídas", numero: true },
   { id: "prazo", rotulo: "% no prazo", numero: true },
   { id: "tempo", rotulo: "Tempo médio", numero: true },
@@ -154,6 +156,10 @@ export function TabelaUsuariosRh({ usuarios, agora, onAbrir }: Props) {
                   <td className="px-4 py-3 text-right">
                     <NumeroAlerta valor={u.vencidos} />
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    <NumeroAlerta valor={u.nao_feitas_mes} />
+                  </td>
+                  <td className="px-4 py-3 text-right text-texto/80">{u.feitas_atraso_mes}</td>
                   <td className="px-4 py-3 text-right text-texto/80">{u.concluidas}</td>
                   <td className="px-4 py-3 text-right">
                     <PercentualPrazo usuario={u} />

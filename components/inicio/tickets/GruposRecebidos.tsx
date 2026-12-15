@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { BotaoAssumir, useAssumirTicket } from "@/components/tickets/usuario/AssumirTicket";
 import { ContadorNovidades } from "@/components/tickets/usuario/ContadorNovidades";
-import { ListaTicketsUsuario, ordenarPorAtualizacao } from "@/components/tickets/usuario/ListaTicketsUsuario";
+import { ListaTicketsUsuario } from "@/components/tickets/usuario/ListaTicketsUsuario";
 import { useTicketsUsuario } from "@/components/tickets/usuario/TicketsUsuarioProvider";
 import type { Ticket } from "@/lib/types/shell";
 
@@ -22,8 +22,8 @@ export function VazioGrupoTickets({ children }: { children: ReactNode }) {
 }
 
 /**
- * Recebidos dentro do card "Meus tickets": com novidade primeiro, depois os do setor sem responsável
- * (com Assumir) e os demais por última atualização. "Em que participei" fica recolhido no fim.
+ * Recebidos dentro do card "Meus tickets". A lista agrupa abertos e resolvidos;
+ * os do setor sem responsável continuam com o botão Assumir.
  */
 export function GruposRecebidos({ onAbrir }: { onAbrir: (ticket: Ticket) => void }) {
   const { classificados, novidades, referencias } = useTicketsUsuario();
@@ -31,37 +31,31 @@ export function GruposRecebidos({ onAbrir }: { onAbrir: (ticket: Ticket) => void
   if (!referencias) return null;
 
   const { semResponsavelDoSetor, recebidos, participei } = classificados;
-  const semResponsavel = new Set(semResponsavelDoSetor.map((t) => t.id));
-  const comNovidade = ordenarPorAtualizacao([...semResponsavelDoSetor, ...recebidos].filter((t) => novidades.has(t.id)));
-  const setorSemNovidade = ordenarPorAtualizacao(semResponsavelDoSetor.filter((t) => !novidades.has(t.id)));
-  const demais = ordenarPorAtualizacao(recebidos.filter((t) => !novidades.has(t.id)));
   const total = semResponsavelDoSetor.length + recebidos.length;
-
-  const lista = (tickets: Ticket[]) => (
-    <ListaTicketsUsuario
-      tickets={tickets}
-      ordenar={false}
-      outraParte={(t) => `De ${referencias.nomes.usuario(t.autor_id)}`}
-      novidades={novidades}
-      onAbrir={onAbrir}
-      acao={(t) => (semResponsavel.has(t.id) ? <BotaoAssumir ticket={t} assumindo={assumindo} onAssumir={assumir} /> : null)}
-    />
-  );
+  const comNovidade = [...semResponsavelDoSetor, ...recebidos].filter((t) => novidades.has(t.id)).length;
+  const deQuem = (t: Ticket) => `De ${referencias.nomes.usuario(t.autor_id)}`;
 
   return (
     <div className="space-y-3">
       <TituloGrupoTickets>
-        Recebidos ({total}) <ContadorNovidades total={comNovidade.length} />
+        Recebidos ({total}) <ContadorNovidades total={comNovidade} />
       </TituloGrupoTickets>
       {total === 0 && <VazioGrupoTickets>Nenhum ticket recebido.</VazioGrupoTickets>}
-      {comNovidade.length > 0 && lista(comNovidade)}
-      {setorSemNovidade.length > 0 && (
+      {semResponsavelDoSetor.length > 0 && (
         <div>
           <p className="mb-1 text-xs text-texto/45">Do meu setor, sem responsável</p>
-          {lista(setorSemNovidade)}
+          <ListaTicketsUsuario
+            tickets={semResponsavelDoSetor}
+            outraParte={deQuem}
+            novidades={novidades}
+            onAbrir={onAbrir}
+            acao={(t) => <BotaoAssumir ticket={t} assumindo={assumindo} onAssumir={assumir} />}
+          />
         </div>
       )}
-      {demais.length > 0 && lista(demais)}
+      {recebidos.length > 0 && (
+        <ListaTicketsUsuario tickets={recebidos} outraParte={deQuem} novidades={novidades} onAbrir={onAbrir} />
+      )}
 
       {participei.length > 0 && (
         <details className="group rounded-lg border border-borda">

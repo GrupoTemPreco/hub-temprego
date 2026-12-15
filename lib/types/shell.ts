@@ -221,6 +221,12 @@ export type ChecklistItem = {
   concluido_em: string | null;
   criado_em: string;
   atualizado_em: string | null;
+  /** Só na tela. Recorrente sem ocorrência aberta: não é pendente nem concluída. */
+  aguardandoDia?: boolean;
+  /** Só na tela, copiados de checklist_ocorrencias. */
+  ocorrenciaId?: string;
+  ocorrenciaDevida?: string;
+  ocorrenciaAtrasada?: boolean;
 };
 
 export type ChecklistMembro = {

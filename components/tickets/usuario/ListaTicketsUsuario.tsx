@@ -1,76 +1,160 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { PrioridadeBadge, TicketStatusBadge } from "@/components/tickets/TicketBadges";
-import { tempoRelativo } from "@/lib/format";
+import { ChevronRight } from "lucide-react";
+import { useUsuarioAtual } from "@/components/hub/UsuarioAtualProvider";
+import { TextoCortado } from "@/components/ui/Tooltip";
+import { rotuloCategoria } from "@/lib/tickets";
 import type { Ticket } from "@/lib/types/shell";
+import {
+  classeBarraPrioridade,
+  complementoStatus,
+  separarPorSituacao,
+  textoPrazo,
+  type TomPrazo,
+} from "./listaTicketsApresentacao";
+import { useSecoesTickets, type SecaoTickets } from "./useSecoesTickets";
+
+const TOM_PRAZO: Record<TomPrazo, string> = {
+  vencido: "font-medium text-rose-400",
+  hoje: "font-medium text-amber-400",
+  futuro: "text-texto/55",
+  idade: "text-texto/45",
+};
 
 type Props = {
   tickets: Ticket[];
-  /** Destino (para quem abriu) ou autor (para quem recebeu). */
+  /** Quem aparece na meta: "De Maria" nos recebidos, "Para o setor" nos meus. */
   outraParte: (ticket: Ticket) => string;
   novidades: Set<string>;
   onAbrir: (ticket: Ticket) => void;
-  /** Botão extra à direita do item (ex.: Assumir). */
   acao?: (ticket: Ticket) => ReactNode;
   vazio?: string;
   limite?: number;
-  /** Falso quando a lista já chega na ordem desejada. Padrão: última atualização primeiro. */
-  ordenar?: boolean;
 };
 
-const ultimaAtualizacao = (t: Ticket) => t.atualizado_em ?? t.criado_em;
-
-export function ordenarPorAtualizacao(tickets: Ticket[]) {
-  return [...tickets].sort((a, b) => new Date(ultimaAtualizacao(b)).getTime() - new Date(ultimaAtualizacao(a)).getTime());
+function cortar(tickets: Ticket[], restante: { n: number }) {
+  if (restante.n <= 0) return [];
+  const parte = tickets.slice(0, restante.n);
+  restante.n -= parte.length;
+  return parte;
 }
 
-/** Com novidade primeiro; dentro de cada grupo, última atualização primeiro. */
-export function ordenarPorNovidade(tickets: Ticket[], novidades: Set<string>) {
-  const ordenados = ordenarPorAtualizacao(tickets);
-  return [...ordenados.filter((t) => novidades.has(t.id)), ...ordenados.filter((t) => !novidades.has(t.id))];
-}
+export function ListaTicketsUsuario({ tickets, outraParte, novidades, onAbrir, acao, vazio, limite }: Props) {
+  const usuario = useUsuarioAtual();
+  const secoes = useSecoesTickets(usuario.id);
+  const restante = { n: limite ?? Number.POSITIVE_INFINITY };
+  const grupos = separarPorSituacao(tickets);
+  const abertos = cortar(grupos.abertos, restante);
+  const resolvidos = cortar(grupos.resolvidos, restante);
 
-export function ListaTicketsUsuario({ tickets, outraParte, novidades, onAbrir, acao, vazio, limite, ordenar = true }: Props) {
-  const itens = (ordenar ? ordenarPorAtualizacao(tickets) : tickets).slice(0, limite);
-  if (itens.length === 0) {
-    return vazio ? <p className="rounded-lg border border-dashed border-borda px-3 py-5 text-center text-sm text-texto/45">{vazio}</p> : null;
+  if (abertos.length + resolvidos.length === 0) {
+    return vazio ? <p className="py-6 text-center text-sm text-texto-suave">{vazio}</p> : null;
   }
 
   return (
-    <ul className="space-y-1.5">
-      {itens.map((t) => {
-        const novo = novidades.has(t.id);
-        return (
-          <li
-            key={t.id}
-            className="flex items-center gap-2 rounded-lg border border-borda bg-superficie pr-2 transition-colors hover:bg-superficie"
-          >
-            <button type="button" onClick={() => onAbrir(t)} className="flex min-w-0 flex-1 items-start gap-2.5 p-3 text-left">
-              <span
-                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${novo ? "bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" : "bg-transparent"}`}
-                aria-label={novo ? "Tem novidade" : undefined}
-                title={novo ? "Tem novidade" : undefined}
+    <div className="space-y-3">
+      {abertos.length > 0 && (
+        <Secao id="abertos" titulo="Abertos" total={abertos.length} secoes={secoes}>
+          <ul className="space-y-1.5">
+            {abertos.map((t) => (
+              <CardTicket key={t.id} ticket={t} outraParte={outraParte(t)} naoLido={novidades.has(t.id)} onAbrir={onAbrir} acao={acao?.(t)} />
+            ))}
+          </ul>
+        </Secao>
+      )}
+      {resolvidos.length > 0 && (
+        <Secao id="resolvidos" titulo="Resolvidos" total={resolvidos.length} secoes={secoes}>
+          <ul className="space-y-1.5">
+            {resolvidos.map((t) => (
+              <CardTicket
+                key={t.id}
+                ticket={t}
+                outraParte={outraParte(t)}
+                naoLido={novidades.has(t.id)}
+                onAbrir={onAbrir}
+                acao={acao?.(t)}
+                apagado
               />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-2">
-                  <span className="font-mono text-xs text-texto/45">#{t.numero}</span>
-                  <span className={`truncate text-sm ${novo ? "font-semibold text-texto" : "font-medium text-texto/85"}`}>
-                    {t.titulo}
-                  </span>
-                </span>
-                <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <TicketStatusBadge status={t.status} />
-                  <PrioridadeBadge prioridade={t.prioridade} />
-                  <span className="truncate text-xs text-texto/50">{outraParte(t)}</span>
-                </span>
-              </span>
-              <span className="shrink-0 whitespace-nowrap text-xs text-texto/40">{tempoRelativo(ultimaAtualizacao(t))}</span>
-            </button>
-            {acao?.(t)}
-          </li>
-        );
-      })}
-    </ul>
+            ))}
+          </ul>
+        </Secao>
+      )}
+    </div>
+  );
+}
+
+function Secao({
+  id,
+  titulo,
+  total,
+  secoes,
+  children,
+}: {
+  id: SecaoTickets;
+  titulo: string;
+  total: number;
+  secoes: ReturnType<typeof useSecoesTickets>;
+  children: ReactNode;
+}) {
+  const recolhida = secoes.recolhida(id);
+  return (
+    <section>
+      <button
+        type="button"
+        aria-expanded={!recolhida}
+        onClick={() => secoes.alternar(id)}
+        className="mb-1.5 flex w-full items-center gap-1 text-left text-xs font-semibold text-texto/70 hover:text-texto"
+      >
+        <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${recolhida ? "" : "rotate-90"}`} />
+        {titulo} ({total})
+      </button>
+      {!recolhida && children}
+    </section>
+  );
+}
+
+function CardTicket({
+  ticket,
+  outraParte,
+  naoLido,
+  onAbrir,
+  acao,
+  apagado = false,
+}: {
+  ticket: Ticket;
+  outraParte: string;
+  naoLido: boolean;
+  onAbrir: (ticket: Ticket) => void;
+  acao?: ReactNode;
+  apagado?: boolean;
+}) {
+  const prazo = textoPrazo(ticket);
+  const status = complementoStatus(ticket.status);
+  const meta = [status, outraParte, rotuloCategoria(ticket.categoria)].filter(Boolean).join(" · ");
+
+  return (
+    <li className={apagado ? "opacity-55" : undefined}>
+      <div className="flex overflow-hidden rounded-lg border border-borda bg-fundo/40">
+        <span className={`w-1 shrink-0 ${classeBarraPrioridade(ticket.prioridade)}`} aria-hidden />
+        <button type="button" onClick={() => onAbrir(ticket)} className="min-w-0 flex-1 px-2.5 py-2 text-left hover:bg-superficie-hover">
+          <span className="flex min-w-0 items-center gap-1.5">
+            {naoLido && (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400" title="Novidade" aria-label="Novidade" />
+            )}
+            <span className="shrink-0 text-xs tabular-nums text-texto/40">#{ticket.numero}</span>
+            <TextoCortado className="min-w-0 flex-1 truncate text-sm text-texto">{ticket.titulo}</TextoCortado>
+          </span>
+          <span className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] leading-4 text-texto/45">
+            <span className="min-w-0 truncate">{meta}</span>
+            <span className="shrink-0 text-texto/30" aria-hidden>
+              ·
+            </span>
+            <span className={`shrink-0 ${TOM_PRAZO[prazo.tom]}`}>{prazo.texto}</span>
+          </span>
+        </button>
+        {acao && <div className="flex shrink-0 items-center pr-2">{acao}</div>}
+      </div>
+    </li>
   );
 }

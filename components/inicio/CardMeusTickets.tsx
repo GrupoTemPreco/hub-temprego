@@ -2,7 +2,7 @@
 
 import { Plus, Ticket as TicketIcon } from "lucide-react";
 import { AcaoCard, CardRolavel, VazioCard } from "@/components/ui/CardRolavel";
-import { ListaTicketsUsuario, ordenarPorNovidade } from "@/components/tickets/usuario/ListaTicketsUsuario";
+import { ListaTicketsUsuario } from "@/components/tickets/usuario/ListaTicketsUsuario";
 import { useTicketsUsuario } from "@/components/tickets/usuario/TicketsUsuarioProvider";
 import { TicketDrawer } from "@/components/tickets/painel/TicketDrawer";
 import { useTicketNaUrl } from "@/hooks/useTicketNaUrl";
@@ -22,7 +22,7 @@ export function CardMeusTickets() {
     useTicketsUsuario();
   const ticketUrl = useTicketNaUrl();
   const abrir = (t: Ticket) => ticketUrl.abrir(t.numero);
-  const meus = ordenarPorNovidade(classificados.meus, novidades);
+  const meus = classificados.meus;
 
   return (
     <div id={ID_SECAO_TICKETS} className="h-full scroll-mt-6">
@@ -52,7 +52,6 @@ export function CardMeusTickets() {
               ) : (
                 <ListaTicketsUsuario
                   tickets={meus}
-                  ordenar={false}
                   outraParte={(t) => `Para ${nomeDestino(t, referencias.nomes)}`}
                   novidades={novidades}
                   onAbrir={abrir}

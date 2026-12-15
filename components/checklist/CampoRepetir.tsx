@@ -1,31 +1,35 @@
 "use client";
 
-import { DIAS_SEMANA, normalizarDias } from "@/lib/checklistDiarias";
+import { DIAS_SEMANA, DIAS_UTEIS, normalizarDias, mesmosDias } from "@/lib/checklistDiarias";
 import type { ChecklistItem } from "@/lib/types/shell";
 import { CAMPO, Campo } from "./Campos";
 
-export type ModoRepetir = "nao" | "todo_dia" | "dias";
+export type ModoRepetir = "nao" | "todo_dia" | "uteis" | "dias";
 export type Repeticao = { modo: ModoRepetir; dias: number[] };
 
 const OPCOES: Array<{ value: ModoRepetir; label: string }> = [
   { value: "nao", label: "Não repete" },
   { value: "todo_dia", label: "Todo dia" },
+  { value: "uteis", label: "Dias úteis (seg–sex)" },
   { value: "dias", label: "Dias da semana" },
 ];
 
 /** Sugestão ao trocar para "Dias da semana" pela primeira vez: seg a sex. */
-const DIAS_INICIAIS = [1, 2, 3, 4, 5];
+const DIAS_INICIAIS = [...DIAS_UTEIS];
 
 export function repeticaoDe(item: Pick<ChecklistItem, "diaria" | "dias_semana">): Repeticao {
   const dias = normalizarDias(item.dias_semana);
   if (!item.diaria) return { modo: "nao", dias: DIAS_INICIAIS };
-  return dias ? { modo: "dias", dias } : { modo: "todo_dia", dias: DIAS_INICIAIS };
+  if (!dias) return { modo: "todo_dia", dias: DIAS_INICIAIS };
+  if (mesmosDias(dias, DIAS_UTEIS)) return { modo: "uteis", dias: DIAS_INICIAIS };
+  return { modo: "dias", dias };
 }
 
 /** Campos gravados: os 7 dias marcados viram null ("todo dia"). */
 export function camposDaRepeticao(r: Repeticao): Pick<ChecklistItem, "diaria" | "dias_semana"> {
   if (r.modo === "nao") return { diaria: false, dias_semana: null };
   if (r.modo === "todo_dia") return { diaria: true, dias_semana: null };
+  if (r.modo === "uteis") return { diaria: true, dias_semana: [...DIAS_UTEIS] };
   return { diaria: true, dias_semana: normalizarDias(r.dias) };
 }
 

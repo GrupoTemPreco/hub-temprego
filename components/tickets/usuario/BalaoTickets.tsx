@@ -34,7 +34,7 @@ export function BalaoTickets() {
   return (
     <>
       {!balao.aberto && (avisos.aviso || avisos.ausencia.cartao) && (
-        <div className="fixed bottom-23 right-5 z-30 flex w-72 max-w-[calc(100vw-2.5rem)] flex-col gap-2">
+        <div className="fixed bottom-23 right-5 z-20 flex w-72 max-w-[calc(100vw-2.5rem)] flex-col gap-2">
           {avisos.ausencia.cartao && (
             <AvisoBalao
               key="ausencia"
@@ -55,7 +55,7 @@ export function BalaoTickets() {
         onClick={() => abrirBalao()}
         aria-label="Tickets"
         title="Tickets"
-        className={`fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-[0_8px_30px_rgba(37,99,235,0.45)] transition-transform hover:scale-105 hover:bg-blue-500 ${
+        className={`fixed bottom-5 right-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-[0_8px_30px_rgba(37,99,235,0.45)] transition-transform hover:scale-105 hover:bg-blue-500 ${
           avisos.balancos > 0 ? "motion-safe:animate-balancar" : ""
         }`}
       >

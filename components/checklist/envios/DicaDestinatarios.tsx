@@ -24,7 +24,7 @@ export function DicaDestinatarios({ lote, cabecalho, children, todos = false, si
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute left-0 top-full z-40 mt-1 hidden w-60 rounded-lg border border-borda bg-superficie-forte p-2 text-left text-xs font-normal text-texto/80 shadow-xl group-hover/dica:block"
+        className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-60 rounded-lg border border-borda bg-superficie-forte p-2 text-left text-xs font-normal text-texto/80 shadow-xl group-hover/dica:block"
       >
         {cabecalho && <span className="mb-1 block text-texto/50">{cabecalho}</span>}
         {lote.setorId && <span className="mb-1 block text-texto/50">Setor {nomeSetor(lote.setorId)}</span>}

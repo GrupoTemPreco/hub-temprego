@@ -25,6 +25,9 @@ export type ResumoUsuarioRh = {
   tempo_medio_horas: number | null;
   recebidas_pendentes: number;
   recusadas: number;
+  /** Débitos do mês corrente (checklist_ocorrencias). */
+  nao_feitas_mes: number;
+  feitas_atraso_mes: number;
 };
 
 /** inicio_em: o aceite, quando a tarefa veio de um envio; senão, a criação. */
@@ -33,9 +36,20 @@ export type ItemRh = ChecklistItem &
     inicio_em: string;
     recorrente?: boolean;
     ocorrencia_atual?: string | null;
+    ocorrencia_status?: string | null;
     feita_na_ocorrencia?: boolean;
     atrasada?: boolean;
+    aguardandoDia?: boolean;
   };
+
+export type DebitoRh = {
+  tarefa_id: string;
+  titulo: string;
+  lista: string;
+  data_devida: string;
+  status: "nao_feita" | "feita_atrasada";
+  compartilhada: boolean;
+};
 /** dono_nome / membros_nomes vêm da RPC quando a lista tem compartilhamento. */
 export type ListaRh = ChecklistGrupo &
   CamposOrigem & {
@@ -43,13 +57,18 @@ export type ListaRh = ChecklistGrupo &
     membros_nomes?: string[];
   };
 export type EnvioRh = ChecklistEnvio & { de_nome: string | null; para_nome: string | null };
-export type DetalheUsuarioRh = { listas: ListaRh[]; itens: ItemRh[]; envios: EnvioRh[] };
+export type DetalheUsuarioRh = { listas: ListaRh[]; itens: ItemRh[]; envios: EnvioRh[]; debitosMes: DebitoRh[] };
 
-/** Recorrente: feita na ocorrência atual, ou fora dos pendentes se ainda não há ocorrência. */
+/** Recorrente: só fica feita com ocorrência feita. Sem ocorrência, fica fora da lista. */
 function comStatusRh(item: ItemRh): ItemRh {
   if (!(item.recorrente ?? item.diaria)) return item;
-  const feita = item.ocorrencia_atual == null || item.feita_na_ocorrencia === true;
-  return { ...item, status: feita ? "feito" : "a_fazer" };
+  if (item.ocorrencia_status === "pendente") {
+    return { ...item, status: "a_fazer", ocorrenciaAtrasada: Boolean(item.atrasada), ocorrenciaDevida: item.ocorrencia_atual ?? undefined };
+  }
+  if (item.ocorrencia_status === "feita" || item.ocorrencia_status === "feita_atrasada") {
+    return { ...item, status: "feito", ocorrenciaDevida: item.ocorrencia_atual ?? undefined };
+  }
+  return { ...item, status: "a_fazer", aguardandoDia: true };
 }
 
 const CAMPOS_NUMERICOS = [
@@ -73,13 +92,32 @@ function normalizar(linha: Record<string, unknown>): ResumoUsuarioRh {
   for (const campo of CAMPOS_NUMERICOS) r[campo] = Number(r[campo] ?? 0);
   r.tempo_medio_horas = r.tempo_medio_horas == null ? null : Number(r.tempo_medio_horas);
   r.setores = Array.isArray(r.setores) ? r.setores : [];
+  r.nao_feitas_mes = Number(r.nao_feitas_mes ?? 0);
+  r.feitas_atraso_mes = Number(r.feitas_atraso_mes ?? 0);
   return r as ResumoUsuarioRh;
 }
 
-export async function carregarResumoRh(dias: PeriodoRh): Promise<ResumoUsuarioRh[]> {
-  const { data, error } = await supabase.rpc("rh_checklist_resumo", { p_dias: dias });
+async function debitosPorUsuario() {
+  const { data, error } = await supabase.rpc("rh_checklist_debitos_mes");
   falhar(error);
-  return ((data ?? []) as Record<string, unknown>[]).map(normalizar);
+  const mapa = new Map<string, { nao_feitas: number; feitas_atraso: number }>();
+  for (const linha of (data ?? []) as Array<{ usuario_id: string; nao_feitas: number; feitas_atraso: number }>) {
+    mapa.set(linha.usuario_id, { nao_feitas: Number(linha.nao_feitas ?? 0), feitas_atraso: Number(linha.feitas_atraso ?? 0) });
+  }
+  return mapa;
+}
+
+export async function carregarResumoRh(dias: PeriodoRh): Promise<ResumoUsuarioRh[]> {
+  const [{ data, error }, debitos] = await Promise.all([
+    supabase.rpc("rh_checklist_resumo", { p_dias: dias }),
+    debitosPorUsuario().catch(() => new Map<string, { nao_feitas: number; feitas_atraso: number }>()),
+  ]);
+  falhar(error);
+  return ((data ?? []) as Record<string, unknown>[]).map((linha) => {
+    const resumo = normalizar(linha);
+    const extra = debitos.get(resumo.usuario_id);
+    return extra ? { ...resumo, nao_feitas_mes: extra.nao_feitas, feitas_atraso_mes: extra.feitas_atraso } : resumo;
+  });
 }
 
 function normalizarLista(lista: ListaRh): ListaRh {
@@ -93,10 +131,11 @@ function normalizarLista(lista: ListaRh): ListaRh {
 export async function carregarDetalheRh(usuarioId: string): Promise<DetalheUsuarioRh> {
   const { data, error } = await supabase.rpc("rh_checklist_usuario", { p_usuario_id: usuarioId });
   falhar(error);
-  const d = (data ?? {}) as Partial<DetalheUsuarioRh>;
+  const d = (data ?? {}) as Partial<DetalheUsuarioRh> & { debitos_mes?: DebitoRh[] };
   return {
     listas: (d.listas ?? []).map(normalizarLista),
     itens: (d.itens ?? []).map(comStatusRh),
     envios: d.envios ?? [],
+    debitosMes: Array.isArray(d.debitos_mes) ? d.debitos_mes : [],
   };
 }

@@ -85,7 +85,7 @@ export function BarraAcoesMassa({ total, acoes, onLimpar, ocupado = false }: Pro
     <div
       role="toolbar"
       aria-label="Ações em massa"
-      className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 border-t border-blue-500/30 bg-superficie-forte/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.4)] backdrop-blur"
+      className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-blue-500/30 bg-superficie-forte/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.4)] backdrop-blur"
     >
       <span className="mr-1 text-sm font-medium text-texto">
         {total} {total === 1 ? "selecionado" : "selecionados"}

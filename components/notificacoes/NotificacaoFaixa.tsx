@@ -18,7 +18,7 @@ export function NotificacaoFaixa({ notificacao, onFechar, embutido = false }: Pr
     <div
       role="status"
       className={`flex w-full items-start gap-3 border-b px-4 py-2.5 text-sm ${estilo.caixa} ${
-        embutido ? "" : "fixed inset-x-0 top-0 z-55"
+        embutido ? "" : "fixed inset-x-0 top-0 z-20"
       }`}
     >
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${estilo.iconeCor}`} />

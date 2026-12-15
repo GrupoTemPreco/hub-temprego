@@ -24,7 +24,7 @@ export const DIAS_SEMANA = [
 
 /** Segunda primeiro, domingo no fim (ordem dos selos). */
 const ORDEM_SELO = [1, 2, 3, 4, 5, 6, 0];
-const DIAS_UTEIS = [1, 2, 3, 4, 5];
+export const DIAS_UTEIS = [1, 2, 3, 4, 5];
 /** Conclusões carregadas: a ocorrência atual de qualquer recorrência cai nesta janela. */
 export const JANELA_CONCLUSOES = 7;
 const DIA_MS = 86_400_000;
@@ -127,6 +127,11 @@ export type SituacaoRecorrencia =
 /** Para itens já com o status do dia (comStatusDoDia). Null quando não repete. */
 export function situacaoRecorrencia(item: ChecklistItem, hoje = hojeSP()): SituacaoRecorrencia | null {
   if (!item.diaria) return null;
+  if (item.aguardandoDia) return { tipo: "sem_ocorrencia", proxima: proximaOcorrencia(item, hoje) };
+  if (item.ocorrenciaDevida) {
+    if (item.status === "feito") return { tipo: "feita", ocorrencia: item.ocorrenciaDevida, proxima: proximaOcorrencia(item, hoje) };
+    return { tipo: "pendente", ocorrencia: item.ocorrenciaDevida, atrasada: Boolean(item.ocorrenciaAtrasada) };
+  }
   const ocorrencia = ocorrenciaAtual(item, hoje);
   if (!ocorrencia) return { tipo: "sem_ocorrencia", proxima: proximaOcorrencia(item, hoje) };
   if (item.status === "feito") return { tipo: "feita", ocorrencia, proxima: proximaOcorrencia(item, hoje) };
@@ -257,13 +262,20 @@ export function conclusaoAoReprogramar(
 
 /**
  * Na recorrente, o status exibido é o da ocorrência atual; o gravado não entra na conta.
- * Sem ocorrência ainda, fica fora dos pendentes (como concluída).
+ * Sem ocorrência ainda, fica fora dos pendentes e não conta como concluída.
  */
 export function comStatusDoDia(item: ChecklistItem, conclusoes: Conclusoes, hoje = hojeSP()): ChecklistItem {
   if (!item.diaria) return item;
   const ocorrencia = ocorrenciaAtual(item, hoje);
-  const feita = ocorrencia === null || conclusoes.has(chaveConclusao(item.id, ocorrencia));
-  return { ...item, status: feita ? "feito" : "a_fazer" };
+  if (!ocorrencia) return { ...item, status: "a_fazer", aguardandoDia: true };
+  const feita = conclusoes.has(chaveConclusao(item.id, ocorrencia));
+  return {
+    ...item,
+    status: feita ? "feito" : "a_fazer",
+    aguardandoDia: false,
+    ocorrenciaDevida: ocorrencia,
+    ocorrenciaAtrasada: !feita && ocorrencia < hoje,
+  };
 }
 
 // ---------------------------------------------------------------------------

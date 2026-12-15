@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { nomeDestino } from "@/lib/tickets";
 import type { Ticket } from "@/lib/types/shell";
+import { contarAbertos } from "./listaTicketsApresentacao";
 import { ListaTicketsUsuario } from "./ListaTicketsUsuario";
 import { NovoTicketUsuario } from "./NovoTicketUsuario";
 import { RecebidosTickets } from "./RecebidosTickets";
@@ -25,17 +26,17 @@ export function CentralTickets({ aba, onAba, onAbrirTicket, abas = TODAS_AS_ABAS
   const { classificados, mostrarRecebidos, novidades, referencias, carregado } = useTicketsUsuario();
   const disponiveis = abas.filter((a) => a !== "recebidos" || mostrarRecebidos);
   const abaAtual: AbaTickets = disponiveis.includes(aba) ? aba : "meus";
-  const comNovidade = (lista: Ticket[]) => lista.filter((t) => novidades.has(t.id)).length;
   const abrir = (t: Ticket) => onAbrirTicket(t.numero);
+  const recebidos = [
+    ...classificados.semResponsavelDoSetor,
+    ...classificados.recebidos,
+    ...classificados.participei,
+  ];
 
   const todas: Record<AbaTickets, TabItem<AbaTickets>> = {
     novo: { id: "novo", label: "Novo ticket", icon: Plus },
-    meus: { id: "meus", label: "Meus tickets", count: comNovidade(classificados.meus) },
-    recebidos: {
-      id: "recebidos",
-      label: "Recebidos",
-      count: comNovidade([...classificados.semResponsavelDoSetor, ...classificados.recebidos, ...classificados.participei]),
-    },
+    meus: { id: "meus", label: `Meus tickets (${contarAbertos(classificados.meus)} abertos)` },
+    recebidos: { id: "recebidos", label: `Recebidos (${contarAbertos(recebidos)} abertos)` },
   };
 
   function conteudo() {

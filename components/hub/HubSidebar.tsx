@@ -13,6 +13,7 @@ import { PontoDestaque, SeloDestaque } from "./SeloDestaque";
 import { useUsuarioAtual } from "./UsuarioAtualProvider";
 import { useFerramentaAtiva } from "./FerramentaAtivaProvider";
 import { MenuIcon, menuIconKindAnalise, type MenuIconKind } from "./MenuIcon";
+import { SeletorTema } from "./SeletorTema";
 import { SidebarDecoracao } from "./SidebarDecoracao";
 const MENUS_INDISPONIVEIS: Array<{ label: string; icon: MenuIconKind }> = [
   { label: "DP", icon: "dp" },
@@ -45,7 +46,6 @@ export function HubSidebar() {
   const isMobile = useIsMobile();
   const { ativa, abrir, irPara } = useFerramentaAtiva();
   const [sidebarHovered, setSidebarHovered] = useState(false);
-  const [sidebarPin, setSidebarPin] = useState<"auto" | "open" | "closed">("auto");
   const [analisesAberto, setAnalisesAberto] = useState(false);
 
   const { destaqueDe } = useDestaquesMenu();
@@ -66,8 +66,7 @@ export function HubSidebar() {
   const [rhAberto, setRhAberto] = useState(noMonitoramento);
   // No celular o checklist precisa da largura toda; a sidebar fica recolhida e abre ao tocar.
   const sidebarColapsavel = (naHome && Boolean(ativa)) || (noChecklist && isMobile);
-  const sidebarAberta =
-    sidebarPin === "open" ? true : sidebarPin === "closed" ? false : !sidebarColapsavel || sidebarHovered;
+  const sidebarAberta = !sidebarColapsavel || sidebarHovered;
   const menuIconSize = sidebarAberta ? "h-5 w-5 shrink-0" : "h-6 w-6 shrink-0";
   const rotuloSpan = `flex items-center ${sidebarAberta ? "gap-2" : "justify-center"}`;
 
@@ -80,7 +79,7 @@ export function HubSidebar() {
     <aside
       onMouseEnter={() => setSidebarHovered(true)}
       onMouseLeave={() => setSidebarHovered(false)}
-      className={`relative flex shrink-0 flex-col overflow-hidden border-r border-borda bg-sidebar transition-all duration-300 ${
+      className={`relative z-10 flex shrink-0 flex-col overflow-hidden border-r border-borda bg-sidebar transition-all duration-300 ${
         sidebarAberta ? "w-52" : "w-14"
       }`}
     >
@@ -266,20 +265,7 @@ export function HubSidebar() {
       <SidebarDecoracao aberta={sidebarAberta} />
 
       <div className="relative z-10 mt-auto border-t border-borda bg-fundo/85 p-4 backdrop-blur-[2px]">
-        <button
-          onClick={() => setSidebarPin(sidebarPin === "auto" ? "open" : "auto")}
-          className={`mb-2 flex w-full items-center justify-center rounded-lg py-1.5 transition-colors ${
-            sidebarPin !== "auto"
-              ? "bg-superficie-hover text-texto"
-              : "bg-superficie text-texto/60 hover:bg-superficie-hover hover:text-texto"
-          }`}
-          title={sidebarPin !== "auto" ? "Desfixar sidebar" : "Fixar sidebar aberta"}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-            <path d="m14 4 6 6-3 1-2 5-2-2-5 2-1-3-3-3z" />
-            <path d="M12 14v6" />
-          </svg>
-        </button>
+        <SeletorTema recolhido={!sidebarAberta} />
         <button
           onClick={handleLogout}
           className={`w-full rounded-lg py-2 text-sm text-texto/60 hover:bg-superficie-hover hover:text-texto ${

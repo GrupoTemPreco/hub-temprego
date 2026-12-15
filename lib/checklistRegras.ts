@@ -130,7 +130,7 @@ const URGENCIA_CRITICA = 4;
 
 /** Números e destaques do card "Meu checklist". */
 export function resumoPendentes(itens: ChecklistItem[], limite = 3, hoje = hojeSP()) {
-  const pendentes = itens.filter((i) => i.status !== "feito");
+  const pendentes = itens.filter((i) => i.status !== "feito" && !i.aguardandoDia);
   return {
     total: pendentes.length,
     criticos: pendentes.filter((i) => i.urgencia === URGENCIA_CRITICA).length,
@@ -142,11 +142,13 @@ export function resumoPendentes(itens: ChecklistItem[], limite = 3, hoje = hojeS
 }
 
 export type VisaoGrupo = {
-  /** Pendentes que passam no filtro, já ordenados. */
+  /** Pendentes que passam no filtro, já ordenados. Atrasadas ficam à parte. */
   pendentes: ChecklistItem[];
+  /** Recorrentes com ocorrência pendente de um dia anterior. */
+  atrasadas: ChecklistItem[];
   /** Feitos que passam no filtro; vazio quando "esconder concluídos" está ligado. */
   concluidos: ChecklistItem[];
-  /** Pendentes do grupo, sem considerar filtros. */
+  /** Pendentes do grupo, sem considerar filtros. Não inclui atrasadas. */
   totalPendentes: number;
   /** Feitos do grupo, sem considerar filtros. */
   totalFeitos: number;
@@ -154,20 +156,23 @@ export type VisaoGrupo = {
 
 export function montarVisao(grupoIds: string[], itens: ChecklistItem[], filtros: FiltrosChecklist) {
   const visao = new Map<string, VisaoGrupo>(
-    grupoIds.map((id) => [id, { pendentes: [], concluidos: [], totalPendentes: 0, totalFeitos: 0 }]),
+    grupoIds.map((id) => [id, { pendentes: [], atrasadas: [], concluidos: [], totalPendentes: 0, totalFeitos: 0 }]),
   );
   for (const item of itens) {
     const grupo = visao.get(item.grupo_id);
-    if (!grupo) continue;
+    if (!grupo || item.aguardandoDia) continue;
     const feito = item.status === "feito";
+    const atrasada = Boolean(item.ocorrenciaAtrasada) && !feito;
     if (feito) grupo.totalFeitos += 1;
-    else grupo.totalPendentes += 1;
+    else if (!atrasada) grupo.totalPendentes += 1;
     if (!passaNoFiltro(item, filtros)) continue;
-    if (!feito) grupo.pendentes.push(item);
+    if (atrasada) grupo.atrasadas.push(item);
+    else if (!feito) grupo.pendentes.push(item);
     else if (!filtros.esconderConcluidos) grupo.concluidos.push(item);
   }
   for (const grupo of visao.values()) {
     grupo.pendentes = ordenarItens(grupo.pendentes, filtros.ordenacao);
+    grupo.atrasadas = [...grupo.atrasadas].sort((a, b) => (a.ocorrenciaDevida ?? "").localeCompare(b.ocorrenciaDevida ?? ""));
     grupo.concluidos = ordenarItens(grupo.concluidos, "manual");
   }
   return visao;

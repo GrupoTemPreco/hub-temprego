@@ -33,7 +33,7 @@ export function OptionList({ opcoes, busca, onBusca, onEscolher, selecionado, va
   const visiveis = filtrarOpcoes(opcoes, busca);
 
   return (
-    <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-md border border-borda bg-superficie-forte shadow-xl">
+    <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-borda bg-superficie-forte shadow-xl">
       <label className="relative block border-b border-borda">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-texto/40" />
         <input

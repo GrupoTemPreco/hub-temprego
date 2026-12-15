@@ -20,6 +20,7 @@ import { useItemNaUrl, useParametroUrl } from "./useItemNaUrl";
 import { destinoDoLote } from "./envios/textosLote";
 import type { LoteEnvio } from "@/lib/checklistLotes";
 import { PAINEL_ENVIADAS } from "@/lib/telaAtual";
+import { ContadorDebitos } from "./ContadorDebitos";
 import { ChecklistFiltros } from "./ChecklistFiltros";
 import { ChecklistQuadro } from "./ChecklistQuadro";
 import { useListasMinimizadas } from "./useListasMinimizadas";
@@ -56,7 +57,8 @@ function ChecklistPaginaConteudo() {
   const usuario = useUsuarioAtual();
   const envios = useChecklistEnvios();
   const { hidratar: hidratarAnexos } = useContagemAnexos();
-  const { grupos, gruposProprios, itens, carregando, erro, acoes, acessoDe } = useChecklistDados(usuario.id);
+  const { grupos, gruposProprios, itens, carregando, erro, acoes, acessoDe, ocorrencias, listasCompartilhadas } =
+    useChecklistDados(usuario.id);
   const itemUrl = useItemNaUrl();
   // Enviadas fica na URL para o "Abrir" do aviso de aceite levar direto ao drawer.
   const painelUrl = useParametroUrl("painel");
@@ -67,7 +69,7 @@ function ChecklistPaginaConteudo() {
     if (filtros.busca.trim() === "") return { ativa: false };
     const visao = montarVisao(grupos.map((g) => g.id), itens, filtros);
     const comResultado = new Set(
-      [...visao].filter(([, v]) => v.pendentes.length + v.concluidos.length > 0).map(([id]) => id),
+      [...visao].filter(([, v]) => v.pendentes.length + v.atrasadas.length + v.concluidos.length > 0).map(([id]) => id),
     );
     return { ativa: true, comResultado };
   }, [filtros, grupos, itens]);
@@ -185,7 +187,10 @@ function ChecklistPaginaConteudo() {
             </>
           }
         />
-        {!usuario.isAdmin && <p className="-mt-3 mb-4 text-xs text-texto/40">Seu checklist pode ser visualizado pelo RH.</p>}
+        <div className="-mt-3 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <ContadorDebitos linhas={ocorrencias} itens={itens} listasCompartilhadas={listasCompartilhadas} />
+          {!usuario.isAdmin && <p className="text-xs text-texto/40">Seu checklist pode ser visualizado pelo RH.</p>}
+        </div>
 
         {carregando ? (
           <p className="py-14 text-center text-sm text-texto/50">Carregando checklist...</p>

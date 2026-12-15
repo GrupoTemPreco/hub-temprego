@@ -24,7 +24,7 @@ export function NotificacoesFlutuantes() {
   return (
     <>
       {aviso && (
-        <div className="fixed bottom-4 left-4 z-55 max-w-[calc(100vw-2rem)]">
+        <div className="fixed bottom-4 left-4 z-60 max-w-[calc(100vw-2rem)]">
           <NotificacaoAviso key={aviso.id} notificacao={aviso} embutido onFechar={() => fechar(aviso)} />
         </div>
       )}

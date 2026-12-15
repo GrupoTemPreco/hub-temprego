@@ -32,5 +32,5 @@ export function NotificacaoJanela({ notificacao, onConfirmar, embutido = false }
 
   if (embutido) return janela;
 
-  return <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">{janela}</div>;
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">{janela}</div>;
 }
