@@ -7,7 +7,8 @@ export type PermissaoKey =
   | "checklist.preencher_supervisao"
   | "checklist.analise"
   | "rh.monitoramento"
-  | "rh.escala";
+  | "rh.escala"
+  | "marketing.artes";
 
 export type PermissaoDisponivel = {
   key: PermissaoKey;
@@ -70,6 +71,12 @@ export const PERMISSOES_DISPONIVEIS: PermissaoDisponivel[] = [
     label: "RH > Escala",
     modulo: "rh",
     item: "escala",
+  },
+  {
+    key: "marketing.artes",
+    label: "Marketing > Criador de Artes",
+    modulo: "marketing",
+    item: "artes",
   },
 ];
 

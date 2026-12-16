@@ -17,7 +17,6 @@ import { SeletorTema } from "./SeletorTema";
 import { SidebarDecoracao } from "./SidebarDecoracao";
 const MENUS_INDISPONIVEIS: Array<{ label: string; icon: MenuIconKind }> = [
   { label: "DP", icon: "dp" },
-  { label: "Marketing", icon: "marketing" },
   { label: "Financeiro", icon: "financeiro" },
 ];
 
@@ -64,6 +63,11 @@ export function HubSidebar() {
   const naEscala = naHome && ativa?.id === appEscala.id;
   const noMonitoramento = pathname.startsWith(ROTA_RH_MONITORAMENTO);
   const [rhAberto, setRhAberto] = useState(noMonitoramento);
+  const appCriador = buscarFerramenta("criador");
+  const podeCriador = podeAcessar(usuario, appCriador);
+  const destaqueCriador = destaqueDe(appCriador.id);
+  const noCriador = naHome && ativa?.id === appCriador.id;
+  const [marketingAberto, setMarketingAberto] = useState(noCriador);
   // No celular o checklist precisa da largura toda; a sidebar fica recolhida e abre ao tocar.
   const sidebarColapsavel = (naHome && Boolean(ativa)) || (noChecklist && isMobile);
   const sidebarAberta = !sidebarColapsavel || sidebarHovered;
@@ -244,6 +248,45 @@ export function HubSidebar() {
                 </span>
               </button>
             </>
+          )}
+
+          <button
+            onClick={() => setMarketingAberto((prev) => !prev)}
+            title="Marketing"
+            aria-expanded={marketingAberto}
+            className={classeItemPrincipal(sidebarAberta, noCriador && (!sidebarAberta || !marketingAberto) ? "ativo" : "normal")}
+          >
+            <span className={`relative ${rotuloSpan}`}>
+              <MenuIcon kind="marketing" className={menuIconSize} />
+              {sidebarAberta && "Marketing"}
+              {destaqueCriador && (!sidebarAberta || !marketingAberto) && (
+                <PontoDestaque
+                  cor={destaqueCriador.cor}
+                  className={sidebarAberta ? "ml-0.5" : "absolute -right-1 -top-0.5"}
+                />
+              )}
+            </span>
+          </button>
+          {sidebarAberta && marketingAberto && (
+            <button
+              onClick={() => {
+                if (podeCriador) abrir(appCriador);
+              }}
+              title={podeCriador ? "Criador de Artes" : "Sem permissão para acessar"}
+              className={`w-full rounded-lg py-2 pl-7 pr-1.5 text-left text-base font-medium transition-colors ${
+                noCriador
+                  ? "bg-superficie-hover text-texto"
+                  : podeCriador
+                    ? "text-texto/65 hover:bg-superficie-hover hover:text-texto"
+                    : "cursor-not-allowed text-texto-fraco"
+              }`}
+            >
+              <span className="flex w-full min-w-0 items-center gap-2">
+                <MenuIcon kind="criador" className={menuIconSize} />
+                <span className="min-w-0 flex-1 truncate">Criador de Artes</span>
+                {destaqueCriador && <SeloDestaque texto={destaqueCriador.texto} cor={destaqueCriador.cor} />}
+              </span>
+            </button>
           )}
 
           {MENUS_INDISPONIVEIS.map((menu) => (

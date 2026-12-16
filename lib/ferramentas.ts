@@ -1,5 +1,5 @@
 export type Ferramenta = {
-  id: "estoque" | "financeiro" | "compras" | "inventario" | "checklist" | "escala";
+  id: "estoque" | "financeiro" | "compras" | "inventario" | "checklist" | "escala" | "criador";
   modulo: string;
   item: string;
   label: string;
@@ -58,6 +58,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     label: "Escala",
     url: "https://escala-frontend-indol.vercel.app",
   },
+  {
+    id: "criador",
+    modulo: "marketing",
+    item: "artes",
+    label: "Criador de Artes",
+    url: "https://criador-artes.vercel.app",
+  },
 ];
 
 export function buscarFerramenta(id: Ferramenta["id"]): Ferramenta {
@@ -89,6 +96,25 @@ export const ORIGENS_FINANCEIRO: readonly string[] = Array.from(
       ORIGEM_FINANCEIRO_PRODUCAO,
       new URL(URL_FINANCEIRO).origin,
       ...(process.env.NEXT_PUBLIC_FINANCEIRO_ORIGENS ?? "").split(","),
+    ]
+      .map((o) => o.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ),
+);
+
+/** Origem de produção do Criador de Artes. */
+export const ORIGEM_CRIADOR_PRODUCAO = "https://criador-artes.vercel.app";
+
+/** Endereço carregado no iframe do Criador (numa prévia do hub dá para trocar com NEXT_PUBLIC_CRIADOR_URL). */
+export const URL_CRIADOR = process.env.NEXT_PUBLIC_CRIADOR_URL || buscarFerramenta("criador").url;
+
+/** Origens exatas aceitas no postMessage do Criador (produção, URL_CRIADOR e NEXT_PUBLIC_CRIADOR_ORIGENS). */
+export const ORIGENS_CRIADOR: readonly string[] = Array.from(
+  new Set(
+    [
+      ORIGEM_CRIADOR_PRODUCAO,
+      new URL(URL_CRIADOR).origin,
+      ...(process.env.NEXT_PUBLIC_CRIADOR_ORIGENS ?? "").split(","),
     ]
       .map((o) => o.trim().replace(/\/+$/, ""))
       .filter(Boolean),

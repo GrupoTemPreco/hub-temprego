@@ -12,6 +12,7 @@ export type MenuIconKind =
   | "escala"
   | "dp"
   | "marketing"
+  | "criador"
   | "admin";
 
 export function MenuIcon({ kind, className }: { kind: MenuIconKind; className?: string }) {
@@ -126,6 +127,14 @@ export function MenuIcon({ kind, className }: { kind: MenuIconKind; className?: 
           <path d="M11 7v10" />
           <path d="M15 10v4" />
           <path d="M19 6v12" />
+        </svg>
+      );
+    case "criador":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={common}>
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <path d="M4 14l4.5-4 4 3.5L15 11l5 4.5" />
+          <circle cx="15.5" cy="7.5" r="1.5" />
         </svg>
       );
     case "admin":
